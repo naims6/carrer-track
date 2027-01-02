@@ -1,14 +1,21 @@
-import { useEffect, useState } from "react";
-import { TECH_TOPICS, type TechTopic } from "@/features/interview-prep/data";
+import { useSyncExternalStore } from "react";
+import {
+  CAREER_TRACKS,
+  TECH_TOPICS,
+  type CareerTrack,
+  type TechTopic,
+} from "@/features/interview-prep/data";
 import { ROADMAP_TRACKS, type RoadmapTrack } from "@/features/roadmap/data";
 import { TECH_STORIES } from "@/features/stories/data/seed";
 import type { TechStory } from "@/features/stories/data/types";
 
 const ROADMAPS_STORAGE_KEY = "interview_qna_admin_roadmaps";
+const TRACKS_STORAGE_KEY = "interview_qna_admin_tracks";
 const TOPICS_STORAGE_KEY = "interview_qna_admin_topics";
 const STORIES_STORAGE_KEY = "interview_qna_admin_stories";
 
 const ROADMAPS_EVENT = "interview_qna:admin_roadmaps_changed";
+const TRACKS_EVENT = "interview_qna:admin_tracks_changed";
 const TOPICS_EVENT = "interview_qna:admin_topics_changed";
 const STORIES_EVENT = "interview_qna:admin_stories_changed";
 
@@ -50,6 +57,18 @@ export function resetAdminRoadmaps(): RoadmapTrack[] {
   return resetStore(ROADMAPS_STORAGE_KEY, ROADMAPS_EVENT, ROADMAP_TRACKS);
 }
 
+export function getAdminTracks(): CareerTrack[] {
+  return readOrSeed<CareerTrack>(TRACKS_STORAGE_KEY, CAREER_TRACKS);
+}
+
+export function saveAdminTracks(tracks: CareerTrack[]): void {
+  writeStore(TRACKS_STORAGE_KEY, TRACKS_EVENT, tracks);
+}
+
+export function resetAdminTracks(): CareerTrack[] {
+  return resetStore(TRACKS_STORAGE_KEY, TRACKS_EVENT, CAREER_TRACKS);
+}
+
 export function getAdminTopics(): TechTopic[] {
   return readOrSeed<TechTopic>(TOPICS_STORAGE_KEY, TECH_TOPICS);
 }
@@ -74,30 +93,50 @@ export function resetAdminStories(): TechStory[] {
   return resetStore(STORIES_STORAGE_KEY, STORIES_EVENT, TECH_STORIES);
 }
 
+const snapshotCache = new Map<string, { raw: string | null; value: unknown }>();
+
+function getCachedSnapshot<T>(key: string, seed: T[]): T[] {
+  if (typeof window === "undefined") return seed;
+  try {
+    const raw = window.localStorage.getItem(key);
+    const cached = snapshotCache.get(key);
+    if (cached && cached.raw === raw) {
+      return cached.value as T[];
+    }
+    if (!raw) {
+      snapshotCache.set(key, { raw: null, value: seed });
+      return seed;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    const value = Array.isArray(parsed) ? (parsed as T[]) : seed;
+    snapshotCache.set(key, { raw, value });
+    return value;
+  } catch {
+    return seed;
+  }
+}
+
 function useSyncedAdminStore<T>(
   seed: T[],
-  getter: () => T[],
+  _getter: () => T[],
   storageKey: string,
   eventName: string
 ): T[] {
-  const [data, setData] = useState<T[]>(seed);
-
-  useEffect(() => {
-    const sync = () => setData(getter());
-    sync();
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === storageKey) sync();
-    };
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(eventName, sync);
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(eventName, sync);
-    };
-  }, [getter, storageKey, eventName]);
-
-  return data;
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === storageKey) onStoreChange();
+      };
+      window.addEventListener("storage", onStorage);
+      window.addEventListener(eventName, onStoreChange);
+      return () => {
+        window.removeEventListener("storage", onStorage);
+        window.removeEventListener(eventName, onStoreChange);
+      };
+    },
+    () => getCachedSnapshot(storageKey, seed),
+    () => seed
+  );
 }
 
 export function useSyncedRoadmaps(): RoadmapTrack[] {
@@ -106,6 +145,15 @@ export function useSyncedRoadmaps(): RoadmapTrack[] {
     getAdminRoadmaps,
     ROADMAPS_STORAGE_KEY,
     ROADMAPS_EVENT
+  );
+}
+
+export function useSyncedTracks(): CareerTrack[] {
+  return useSyncedAdminStore(
+    CAREER_TRACKS,
+    getAdminTracks,
+    TRACKS_STORAGE_KEY,
+    TRACKS_EVENT
   );
 }
 

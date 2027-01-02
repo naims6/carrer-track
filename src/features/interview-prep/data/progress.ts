@@ -102,12 +102,16 @@ export function getTopicProgress(
  * Computes overall, per-track, per-topic, and per-section read percentages
  * for the given set of read question IDs.
  */
-export function getOverallProgress(readIds: Set<string>): OverallProgress {
+export function getOverallProgress(
+  readIds: Set<string>,
+  tracksInput: CareerTrack[] = CAREER_TRACKS,
+  topicsInput?: TechTopic[]
+): OverallProgress {
   let overallRead = 0;
   let overallTotal = 0;
 
-  const tracks: TrackProgress[] = CAREER_TRACKS.map((track) => {
-    const topics = getTopicsForTrack(track.id).map((topic) =>
+  const tracks: TrackProgress[] = tracksInput.map((track) => {
+    const topics = getTopicsForTrack(track.id, topicsInput).map((topic) =>
       getTopicProgress(topic, readIds)
     );
     const read = topics.reduce((sum, t) => sum + t.read, 0);

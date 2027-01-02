@@ -55,12 +55,25 @@ export const TECH_TOPICS: TechTopic[] = [
   llmsTopic,
 ];
 
-export function getTrackById(id: CareerTrackId): CareerTrack {
-  return CAREER_TRACKS.find((track) => track.id === id) ?? CAREER_TRACKS[0];
+export function getTrackById(
+  id: CareerTrackId,
+  tracks: CareerTrack[] = CAREER_TRACKS
+): CareerTrack {
+  return (
+    tracks.find((track) => track.id === id) ??
+    tracks[0] ?? {
+      id,
+      label: id,
+      description: "",
+    }
+  );
 }
 
-export function getTopicsForTrack(track: CareerTrackId): TechTopic[] {
-  return TECH_TOPICS.filter((topic) => topic.track === track);
+export function getTopicsForTrack(
+  track: CareerTrackId,
+  topics: TechTopic[] = TECH_TOPICS
+): TechTopic[] {
+  return topics.filter((topic) => topic.track === track);
 }
 
 export function getSectionBySlug(
@@ -80,16 +93,27 @@ export function getTopicQuestionCount(topic: TechTopic): number {
   return topic.questions?.length ?? 0;
 }
 
-export function getTrackForPath(pathname: string): CareerTrackId {
-  if (pathname.startsWith("/devops")) return "devops";
-  if (pathname.startsWith("/ai-engineer")) return "ai-engineer";
-  return "fullstack";
+export function getTrackForPath(
+  pathname: string,
+  tracks: CareerTrack[] = CAREER_TRACKS
+): CareerTrackId {
+  const firstSegment = pathname.split("/").filter(Boolean)[0];
+  if (firstSegment) {
+    const matched = tracks.find((t) => t.id === firstSegment);
+    if (matched) return matched.id;
+    return firstSegment;
+  }
+  return tracks[0]?.id ?? "fullstack";
 }
 
-export function getOrderedPagesForTrack(trackId: CareerTrackId): NavPageLink[] {
-  const track = getTrackById(trackId);
+export function getOrderedPagesForTrack(
+  trackId: CareerTrackId,
+  tracks: CareerTrack[] = CAREER_TRACKS,
+  allTopics: TechTopic[] = TECH_TOPICS
+): NavPageLink[] {
+  const track = getTrackById(trackId, tracks);
   const pages: NavPageLink[] = [{ label: track.label, href: `/${track.id}` }];
-  const topics = getTopicsForTrack(trackId);
+  const topics = getTopicsForTrack(trackId, allTopics);
 
   for (const topic of topics) {
     const topicHref = `/${trackId}/${topic.slug}`;
@@ -125,10 +149,12 @@ export function stripQuestionPrefix(question: string): string {
 }
 
 export function getPrevNextForPath(
-  pathname: string
+  pathname: string,
+  tracks: CareerTrack[] = CAREER_TRACKS,
+  allTopics: TechTopic[] = TECH_TOPICS
 ): { prev?: NavPageLink; next?: NavPageLink } {
-  const track = getTrackForPath(pathname);
-  const pages = getOrderedPagesForTrack(track);
+  const track = getTrackForPath(pathname, tracks);
+  const pages = getOrderedPagesForTrack(track, tracks, allTopics);
   const index = pages.findIndex((page) => page.href === pathname);
   if (index === -1) return {};
   return {

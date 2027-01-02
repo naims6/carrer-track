@@ -11,6 +11,10 @@ import { AppHeader } from "@/components/AppHeader";
 import { Footer } from "@/components/Footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import {
+  useSyncedTopics,
+  useSyncedTracks,
+} from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useReadProgress } from "@/features/interview-prep/context/ReadProgressContext";
 import type { CareerTrackId } from "@/features/interview-prep/data";
@@ -25,6 +29,15 @@ interface TrackVisualMeta {
   iconGlowClassName: string;
   iconColorClassName: string;
 }
+
+const DEFAULT_TRACK_VISUAL: TrackVisualMeta = {
+  icon: Code2,
+  waveBgClassName: "bg-[#0f766e]",
+  waveLayers: ["#14b8a6", "#0d9488", "#0f766e", "#facc15"],
+  iconGlowClassName:
+    "bg-white/20 border-white/30 shadow-[0_8px_24px_rgba(15,118,110,0.45)]",
+  iconColorClassName: "text-white",
+};
 
 const TRACK_VISUALS: Record<CareerTrackId, TrackVisualMeta> = {
   fullstack: {
@@ -115,7 +128,9 @@ function TrackWaveBanner({ meta }: { meta: TrackVisualMeta }) {
 export function InterviewTrackSelector() {
   const { isAuthenticated } = useAuth();
   const { readIds } = useReadProgress();
-  const overall = getOverallProgress(readIds);
+  const syncedTracks = useSyncedTracks();
+  const syncedTopics = useSyncedTopics();
+  const overall = getOverallProgress(readIds, syncedTracks, syncedTopics);
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground">
@@ -143,7 +158,7 @@ export function InterviewTrackSelector() {
             {overall.tracks.map((trackProgress) => {
               const { track, href, topics, read, total, percentage } =
                 trackProgress;
-              const visual = TRACK_VISUALS[track.id];
+              const visual = TRACK_VISUALS[track.id] ?? DEFAULT_TRACK_VISUAL;
 
               return (
                 <Link

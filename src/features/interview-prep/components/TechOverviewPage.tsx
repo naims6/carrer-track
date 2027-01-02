@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useSyncedTracks } from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useReadProgress } from "@/features/interview-prep/context/ReadProgressContext";
 import { Breadcrumb } from "@/features/interview-prep/components/Breadcrumb";
@@ -27,7 +28,8 @@ export function TechOverviewPage({ topic }: TechOverviewPageProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const { isRead, toggleRead } = useReadProgress();
-  const track = getTrackById(topic.track);
+  const syncedTracks = useSyncedTracks();
+  const track = getTrackById(topic.track, syncedTracks);
   const sections = topic.sections ?? [];
   const totalQuestions = getTopicQuestionCount(topic);
   const totalRead = isAuthenticated

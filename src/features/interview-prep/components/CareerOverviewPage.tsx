@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useSyncedTopics } from "@/features/admin/lib/content-store";
 import { Breadcrumb } from "@/features/interview-prep/components/Breadcrumb";
 import {
   CareerTrack,
@@ -11,7 +14,8 @@ interface CareerOverviewPageProps {
 }
 
 export function CareerOverviewPage({ track }: CareerOverviewPageProps) {
-  const topics = getTopicsForTrack(track.id);
+  const allTopics = useSyncedTopics();
+  const topics = getTopicsForTrack(track.id, allTopics);
 
   return (
     <article>

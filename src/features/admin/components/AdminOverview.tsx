@@ -23,13 +23,11 @@ import {
   getAdminRoadmaps,
   getAdminStories,
   getAdminTopics,
+  getAdminTracks,
 } from "@/features/admin/lib/content-store";
 import type { PublicUser } from "@/features/auth/data/demo-users";
 import { getAllPublicUsers } from "@/features/auth/lib/user-store";
-import {
-  CAREER_TRACKS,
-  getTopicQuestionCount,
-} from "@/features/interview-prep/data";
+import { getTopicQuestionCount } from "@/features/interview-prep/data";
 
 export function AdminOverview() {
   const [users] = useState<PublicUser[]>(() => getAllPublicUsers());
@@ -163,7 +161,7 @@ export function AdminOverview() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {CAREER_TRACKS.map((track) => {
+            {getAdminTracks().map((track) => {
               const trackTopics = topics.filter((t) => t.track === track.id);
               const questionCount = trackTopics.reduce(
                 (sum, t) => sum + getTopicQuestionCount(t),

@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
-  ChevronRight,
   ExternalLink,
+  FolderCog,
   Layers,
   Pencil,
   Plus,
@@ -38,18 +38,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ManageTaxonomyDialog } from "@/features/admin/components/ManageTaxonomyDialog";
 import {
   getAdminTopics,
+  getAdminTracks,
   saveAdminTopics,
+  saveAdminTracks,
 } from "@/features/admin/lib/content-store";
 import {
-  CAREER_TRACKS,
   getTopicQuestionCount,
+  type CareerTrack,
   type CareerTrackId,
   type QuestionItem,
   type TechTopic,
 } from "@/features/interview-prep/data";
-import { cn } from "@/lib/utils";
 
 interface FlatQuestionRow {
   topicSlug: string;
@@ -89,17 +91,19 @@ function flattenTopic(topic: TechTopic): FlatQuestionRow[] {
 }
 
 export function QuestionsManagementWorkspace() {
+  const [tracks, setTracks] = useState<CareerTrack[]>(() => getAdminTracks());
   const [topics, setTopics] = useState<TechTopic[]>(() => getAdminTopics());
   const [selectedTrackId, setSelectedTrackId] = useState<CareerTrackId>(
-    CAREER_TRACKS[0].id
+    () => tracks[0]?.id ?? "fullstack"
   );
   const [selectedTopicSlug, setSelectedTopicSlug] = useState<string>(() => {
-    const first = topics.find((t) => t.track === CAREER_TRACKS[0].id);
+    const first = topics.find((t) => t.track === (tracks[0]?.id ?? "fullstack"));
     return first?.slug ?? topics[0]?.slug ?? "";
   });
   const [sectionFilter, setSectionFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [deletingRow, setDeletingRow] = useState<FlatQuestionRow | null>(null);
+  const [taxonomyOpen, setTaxonomyOpen] = useState(false);
 
   const trackTopics = useMemo(
     () => topics.filter((t) => t.track === selectedTrackId),
@@ -198,6 +202,15 @@ export function QuestionsManagementWorkspace() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setTaxonomyOpen(true)}
+          >
+            <FolderCog className="h-4 w-4" />
+            <span>Manage Tracks &amp; Topics</span>
+          </Button>
           <Button asChild variant="outline" size="sm">
             <Link href={`/${selectedTrackId}`}>
               <ExternalLink className="h-4 w-4" />
@@ -219,95 +232,97 @@ export function QuestionsManagementWorkspace() {
         </div>
       </div>
 
-      {/* Step 1: Choose Career Track */}
-      <div className="space-y-2">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          1. Select Career Track
-        </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {CAREER_TRACKS.map((track) => {
-            const list = topics.filter((t) => t.track === track.id);
-            const count = list.reduce(
-              (sum, t) => sum + getTopicQuestionCount(t),
-              0
-            );
-            const isSelected = track.id === selectedTrackId;
+      {/* Track & Topic Selectors */}
+      <Card padding="compact">
+        <CardContent className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              Career Track
+            </label>
+            <Select
+              value={selectedTrackId}
+              onValueChange={(val) => handleSelectTrack(val)}
+            >
+              <SelectTrigger aria-label="Select career track" className="w-full">
+                <SelectValue placeholder="Select career track" />
+              </SelectTrigger>
+              <SelectContent>
+                {tracks.map((track) => {
+                  const list = topics.filter((t) => t.track === track.id);
+                  const count = list.reduce(
+                    (sum, t) => sum + getTopicQuestionCount(t),
+                    0
+                  );
+                  return (
+                    <SelectItem key={track.id} value={track.id}>
+                      {track.label} ({count} Qs)
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
 
-            return (
-              <button
-                key={track.id}
-                type="button"
-                onClick={() => handleSelectTrack(track.id)}
-                className={cn(
-                  "flex flex-col items-start gap-1.5 rounded-xl border p-4 text-left transition-colors",
-                  isSelected
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-border bg-card hover:border-foreground/30"
-                )}
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="font-serif text-base font-semibold text-foreground">
-                    {track.label}
-                  </span>
-                  <Badge variant={isSelected ? "default" : "soft"}>
-                    {count} Qs
-                  </Badge>
-                </div>
-                <p className="line-clamp-2 text-xs text-muted-foreground">
-                  {list.length} topic{list.length === 1 ? "" : "s"} ·{" "}
-                  {track.description}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Step 2: Choose Topic inside Track */}
-      <div className="space-y-2">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          2. Select Topic in{" "}
-          {CAREER_TRACKS.find((t) => t.id === selectedTrackId)?.label}
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {trackTopics.map((topic) => {
-            const qCount = getTopicQuestionCount(topic);
-            const isSelected = activeTopic?.slug === topic.slug;
-
-            return (
-              <button
-                key={topic.slug}
-                type="button"
-                onClick={() => handleSelectTopic(topic.slug)}
-                className={cn(
-                  "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
-                  isSelected
-                    ? "border-primary bg-accent text-foreground"
-                    : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                )}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {topic.name}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {qCount} question{qCount === 1 ? "" : "s"}
-                    {topic.sections
-                      ? ` · ${topic.sections.length} sections`
-                      : ""}
-                  </p>
-                </div>
-                <ChevronRight
-                  className={cn(
-                    "h-4 w-4 shrink-0 transition-transform",
-                    isSelected ? "text-primary" : "text-muted-foreground"
-                  )}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              Topic in{" "}
+              {tracks.find((t) => t.id === selectedTrackId)?.label ?? "Track"}
+            </label>
+            <Select
+              value={activeTopic?.slug ?? ""}
+              onValueChange={handleSelectTopic}
+              disabled={trackTopics.length === 0}
+            >
+              <SelectTrigger aria-label="Select topic" className="w-full">
+                <SelectValue
+                  placeholder={
+                    trackTopics.length === 0
+                      ? "No topics in this track"
+                      : "Select topic"
+                  }
                 />
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              </SelectTrigger>
+              <SelectContent>
+                {trackTopics.map((topic) => {
+                  const qCount = getTopicQuestionCount(topic);
+                  return (
+                    <SelectItem key={topic.slug} value={topic.slug}>
+                      {topic.name} ({qCount} Qs)
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1">
+            {activeTopic ? (
+              <div className="flex w-full items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                <span>
+                  <strong className="text-foreground">{activeTopic.name}</strong>
+                  {activeTopic.sections
+                    ? ` · ${activeTopic.sections.length} sections`
+                    : " · Direct Q&A"}
+                </span>
+                <Badge variant="soft">
+                  {getTopicQuestionCount(activeTopic)} Qs
+                </Badge>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => setTaxonomyOpen(true)}
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create First Topic</span>
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Step 3: Questions in Selected Topic */}
       {activeTopic && (
@@ -483,6 +498,26 @@ export function QuestionsManagementWorkspace() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ManageTaxonomyDialog
+        open={taxonomyOpen}
+        onOpenChange={setTaxonomyOpen}
+        tracks={tracks}
+        topics={topics}
+        selectedTrackId={selectedTrackId}
+        selectedTopicSlug={activeTopic?.slug ?? ""}
+        onSaveTracks={(next) => {
+          setTracks(next);
+          saveAdminTracks(next);
+          if (!next.some((t) => t.id === selectedTrackId) && next[0]) {
+            handleSelectTrack(next[0].id);
+          }
+        }}
+        onSaveTopics={(next) => {
+          setTopics(next);
+          saveAdminTopics(next);
+        }}
+      />
     </div>
   );
 }

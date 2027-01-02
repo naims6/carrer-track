@@ -1,4 +1,4 @@
-export type CareerTrackId = "fullstack" | "devops" | "ai-engineer";
+export type CareerTrackId = string;
 
 export interface CareerTrack {
   id: CareerTrackId;

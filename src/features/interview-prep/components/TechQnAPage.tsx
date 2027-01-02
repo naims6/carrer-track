@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useSyncedTopics } from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useReadProgress } from "@/features/interview-prep/context/ReadProgressContext";
+import { AnswerBlocksRenderer } from "@/features/interview-prep/components/AnswerBlocksRenderer";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -331,40 +332,7 @@ export function TechQnAPage({
                   id={`answer-${item.id}`}
                   className="border-t border-border/70 px-3 py-4 sm:px-5 sm:py-5"
                 >
-                  {item.blocks.map((block, idx) => {
-                    if (block.type === "paragraph") {
-                      return (
-                        <p
-                          key={idx}
-                          className="text-[15px] sm:text-[16px] leading-[1.65] sm:leading-[1.7] text-foreground/90 mb-3.5 last:mb-0"
-                        >
-                          {block.text}
-                        </p>
-                      );
-                    }
-
-                    if (block.type === "bullets") {
-                      return (
-                        <ul
-                          key={idx}
-                          className="list-disc pl-5 sm:pl-6 space-y-2 text-[15px] sm:text-[16px] leading-[1.65] sm:leading-[1.7] text-foreground/90 my-3.5 last:mb-0"
-                        >
-                          {block.items.map((bullet, bIdx) => (
-                            <li key={bIdx}>{bullet}</li>
-                          ))}
-                        </ul>
-                      );
-                    }
-
-                    return (
-                      <pre
-                        key={idx}
-                        className="bg-code-bg border border-border rounded-lg p-3 sm:p-4 text-[13px] sm:text-[13.5px] leading-[1.55] font-mono text-code-foreground overflow-x-auto my-4 last:mb-0"
-                      >
-                        <code>{block.code}</code>
-                      </pre>
-                    );
-                  })}
+                  <AnswerBlocksRenderer blocks={item.blocks} />
 
                   <div className="mt-5 flex items-center justify-end border-t border-border/50 pt-3.5 sm:hidden">
                     <Button

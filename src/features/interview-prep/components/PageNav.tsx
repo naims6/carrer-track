@@ -4,11 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  useSyncedTopics,
+  useSyncedTracks,
+} from "@/features/admin/lib/content-store";
 import { getPrevNextForPath } from "@/features/interview-prep/data";
 
 export function PageNav() {
   const pathname = usePathname();
-  const { prev, next } = getPrevNextForPath(pathname);
+  const syncedTracks = useSyncedTracks();
+  const syncedTopics = useSyncedTopics();
+  const { prev, next } = getPrevNextForPath(
+    pathname,
+    syncedTracks,
+    syncedTopics
+  );
 
   if (!prev && !next) return null;
 

@@ -23,11 +23,12 @@ import {
 import { AnswerBlocksEditor } from "@/features/admin/components/AnswerBlocksEditor";
 import {
   getAdminTopics,
+  getAdminTracks,
   saveAdminTopics,
 } from "@/features/admin/lib/content-store";
 import {
-  CAREER_TRACKS,
   type AnswerBlock,
+  type CareerTrack,
   type CareerTrackId,
   type QuestionItem,
   type TechTopic,
@@ -89,6 +90,7 @@ export function QuestionEditorPage({
 }: QuestionEditorPageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [tracks] = useState<CareerTrack[]>(() => getAdminTracks());
   const [topics, setTopics] = useState<TechTopic[]>(() => getAdminTopics());
 
   const initialLocation = useMemo(
@@ -106,7 +108,7 @@ export function QuestionEditorPage({
     topics[0];
 
   const [selectedTrackId, setSelectedTrackId] = useState<CareerTrackId>(
-    defaultTopic?.track ?? CAREER_TRACKS[0].id
+    defaultTopic?.track ?? tracks[0]?.id ?? "fullstack"
   );
   const [selectedTopicSlug, setSelectedTopicSlug] = useState<string>(
     defaultTopic?.slug ?? ""
@@ -305,151 +307,141 @@ export function QuestionEditorPage({
         </div>
       )}
 
-      {/* Two-Column Editor Layout */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Main Content Column */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Question Prompt</CardTitle>
-              <CardDescription>
-                Write the exact interview question as learners will see it.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Input
-                value={questionText}
-                onChange={(e) => {
-                  setQuestionText(e.target.value);
-                  setError(null);
-                  setSavedNotice(null);
-                }}
-                placeholder="e.g. How does React Fiber prioritize rendering updates?"
-                required
-              />
-            </CardContent>
-          </Card>
+      {/* Placement Card: Top Single Row */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Placement</CardTitle>
+          <CardDescription>
+            Choose where this question appears.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">
+              Career Track
+            </label>
+            <Select
+              value={selectedTrackId}
+              onValueChange={(val) => handleTrackChange(val as CareerTrackId)}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select track" />
+              </SelectTrigger>
+              <SelectContent>
+                {tracks.map((track) => (
+                  <SelectItem key={track.id} value={track.id}>
+                    {track.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Structured Answer</CardTitle>
-              <CardDescription>
-                Compose blocks or use Smart Paste to convert ChatGPT / Google
-                Docs content automatically.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <AnswerBlocksEditor blocks={blocks} onChange={setBlocks} />
-            </CardContent>
-          </Card>
-        </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">Topic</label>
+            <Select
+              value={selectedTopic?.slug ?? ""}
+              onValueChange={handleTopicChange}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select topic" />
+              </SelectTrigger>
+              <SelectContent>
+                {trackTopics.map((t) => (
+                  <SelectItem key={t.slug} value={t.slug}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        {/* Right Metadata & Save Rail */}
-        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Placement</CardTitle>
-              <CardDescription>
-                Choose where this question appears.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">
-                  Career Track
-                </label>
-                <Select
-                  value={selectedTrackId}
-                  onValueChange={(val) =>
-                    handleTrackChange(val as CareerTrackId)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select track" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CAREER_TRACKS.map((track) => (
-                      <SelectItem key={track.id} value={track.id}>
-                        {track.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          {availableSections.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">
+                Section
+              </label>
+              <Select
+                value={selectedSectionSlug}
+                onValueChange={setSelectedSectionSlug}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select section" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableSections.map((sec) => (
+                    <SelectItem key={sec.slug} value={sec.slug}>
+                      {sec.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">
-                  Topic
-                </label>
-                <Select
-                  value={selectedTopic?.slug ?? ""}
-                  onValueChange={handleTopicChange}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select topic" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {trackTopics.map((t) => (
-                      <SelectItem key={t.slug} value={t.slug}>
-                        {t.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+      {/* Question Prompt */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Question Prompt</CardTitle>
+          <CardDescription>
+            Write the exact interview question as learners will see it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Input
+            value={questionText}
+            onChange={(e) => {
+              setQuestionText(e.target.value);
+              setError(null);
+              setSavedNotice(null);
+            }}
+            placeholder="e.g. How does React Fiber prioritize rendering updates?"
+            required
+          />
+        </CardContent>
+      </Card>
 
-              {availableSections.length > 0 && (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">
-                    Section
-                  </label>
-                  <Select
-                    value={selectedSectionSlug}
-                    onValueChange={setSelectedSectionSlug}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select section" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableSections.map((sec) => (
-                        <SelectItem key={sec.slug} value={sec.slug}>
-                          {sec.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+      {/* Structured Answer & Instant Preview */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Structured Answer</CardTitle>
+          <CardDescription>
+            Compose blocks or use Smart Paste to convert ChatGPT / Google Docs
+            content automatically. Preview updates live as you type.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AnswerBlocksEditor
+            blocks={blocks}
+            onChange={setBlocks}
+            questionTitle={questionText}
+          />
+        </CardContent>
+      </Card>
 
-          <Card>
-            <CardContent className="space-y-2.5 pt-5">
-              <Button type="submit" className="w-full">
-                <Save className="h-4 w-4" />
-                <span>
-                  {mode === "create" ? "Save Question" : "Save Changes"}
-                </span>
-              </Button>
+      {/* Save Actions */}
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+        <Button asChild type="button" variant="ghost">
+          <Link href="/admin/questions">Cancel</Link>
+        </Button>
 
-              {mode === "create" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => persistQuestion(true)}
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Save &amp; Add Another</span>
-                </Button>
-              )}
+        {mode === "create" && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => persistQuestion(true)}
+          >
+            <Plus className="h-4 w-4" />
+            <span>Save &amp; Add Another</span>
+          </Button>
+        )}
 
-              <Button asChild type="button" variant="ghost" className="w-full">
-                <Link href="/admin/questions">Cancel</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+        <Button type="submit">
+          <Save className="h-4 w-4" />
+          <span>{mode === "create" ? "Save Question" : "Save Changes"}</span>
+        </Button>
       </div>
     </form>
   );

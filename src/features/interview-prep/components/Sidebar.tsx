@@ -34,10 +34,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  useSyncedTopics,
+  useSyncedTracks,
+} from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useReadProgress } from "@/features/interview-prep/context/ReadProgressContext";
 import {
-  CAREER_TRACKS,
   CareerTrackId,
   getTopicsForTrack,
   getTrackForPath,
@@ -164,8 +167,10 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isCollapsed, onExpand]);
 
-  const track = getTrackForPath(pathname);
-  const trackTopics = getTopicsForTrack(track);
+  const syncedTracks = useSyncedTracks();
+  const syncedTopics = useSyncedTopics();
+  const track = getTrackForPath(pathname, syncedTracks);
+  const trackTopics = getTopicsForTrack(track, syncedTopics);
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredTopics = trackTopics.filter((topic) => {
@@ -329,8 +334,8 @@ export function Sidebar({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
-                {CAREER_TRACKS.map((item) => {
-                  const TrackIcon = TRACK_ICON[item.id];
+                {syncedTracks.map((item) => {
+                  const TrackIcon = TRACK_ICON[item.id] ?? Code2;
                   return (
                     <SelectItem
                       key={item.id}

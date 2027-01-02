@@ -21,18 +21,23 @@ import {
   htmlClipboardToMarkdown,
   parseMarkdownToBlocks,
 } from "@/features/admin/lib/content-parsers";
+import { AnswerBlocksRenderer } from "@/features/interview-prep/components/AnswerBlocksRenderer";
 import type { AnswerBlock } from "@/features/interview-prep/data";
+import { cn } from "@/lib/utils";
 
 interface AnswerBlocksEditorProps {
   blocks: AnswerBlock[];
   onChange: (next: AnswerBlock[]) => void;
+  questionTitle?: string;
 }
 
 export function AnswerBlocksEditor({
   blocks,
   onChange,
+  questionTitle,
 }: AnswerBlocksEditorProps) {
-  const [mode, setMode] = useState<"edit" | "preview" | "paste">("edit");
+  const [mode, setMode] = useState<"edit" | "paste">("edit");
+  const [showPreview, setShowPreview] = useState(true);
   const [pasteDraft, setPasteDraft] = useState("");
 
   const addBlock = (type: AnswerBlock["type"]) => {
@@ -108,12 +113,12 @@ export function AnswerBlocksEditor({
           </Button>
           <Button
             type="button"
-            variant={mode === "preview" ? "soft" : "ghost"}
+            variant={showPreview ? "soft" : "ghost"}
             size="sm"
-            onClick={() => setMode("preview")}
+            onClick={() => setShowPreview((prev) => !prev)}
           >
             <Eye className="h-3.5 w-3.5" />
-            <span>Preview</span>
+            <span>Live Preview</span>
           </Button>
         </div>
 
@@ -150,8 +155,15 @@ export function AnswerBlocksEditor({
         )}
       </div>
 
-      {/* Edit Mode */}
-      {mode === "edit" && (
+      <div
+        className={cn(
+          "grid gap-4",
+          showPreview ? "xl:grid-cols-2 xl:items-start" : "grid-cols-1"
+        )}
+      >
+        <div className="min-w-0 space-y-3">
+          {/* Edit Mode */}
+          {mode === "edit" && (
         <div className="space-y-3">
           {blocks.length === 0 ? (
             <Card padding="compact" className="border-dashed text-center">
@@ -342,48 +354,65 @@ export function AnswerBlocksEditor({
           </div>
         </Card>
       )}
+        </div>
 
-      {/* Preview Mode */}
-      {mode === "preview" && (
-        <Card padding="compact" className="space-y-4">
-          {blocks.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Nothing to preview yet.
-            </p>
-          ) : (
-            blocks.map((block, idx) => {
-              if (block.type === "paragraph") {
-                return (
-                  <p key={idx} className="text-sm leading-relaxed text-foreground">
-                    {block.text}
-                  </p>
-                );
-              }
-              if (block.type === "bullets") {
-                const items = block.items.map((i) => i.trim()).filter(Boolean);
-                return (
-                  <ul
-                    key={idx}
-                    className="list-disc space-y-1.5 pl-5 text-sm text-foreground"
-                  >
-                    {items.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                );
-              }
-              return (
-                <pre
-                  key={idx}
-                  className="overflow-x-auto rounded-lg border border-border bg-muted p-3 font-mono text-xs text-foreground"
-                >
-                  <code>{block.code}</code>
-                </pre>
-              );
-            })
-          )}
-        </Card>
-      )}
+        {/* Instant Live Preview */}
+        {showPreview && (
+          <div className="min-w-0 xl:sticky xl:top-20">
+            <Card padding="compact" className="space-y-3 bg-muted/20">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                  <Eye className="h-3.5 w-3.5 text-primary" />
+                  <span>Instant Preview</span>
+                </span>
+                <Badge variant="outline" className="text-[10px]">
+                  Live
+                </Badge>
+              </div>
+
+              {questionTitle?.trim() && (
+                <h3 className="font-serif text-base font-bold leading-snug text-foreground">
+                  {questionTitle.trim()}
+                </h3>
+              )}
+
+              {blocks.length === 0 ||
+              blocks.every(
+                (b) =>
+                  (b.type === "paragraph" && !b.text.trim()) ||
+                  (b.type === "bullets" &&
+                    b.items.every((item) => !item.trim())) ||
+                  (b.type === "code" && !b.code.trim())
+              ) ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  Start typing in the editor to see your formatted answer here
+                  instantly.
+                </p>
+              ) : (
+                <div className="rounded-md border border-border/60 bg-card p-3.5">
+                  <AnswerBlocksRenderer
+                    blocks={blocks
+                      .map((b) => {
+                        if (b.type === "bullets") {
+                          return {
+                            ...b,
+                            items: b.items.filter((i) => i.trim().length > 0),
+                          };
+                        }
+                        return b;
+                      })
+                      .filter((b) => {
+                        if (b.type === "paragraph") return b.text.trim().length > 0;
+                        if (b.type === "bullets") return b.items.length > 0;
+                        return b.code.trim().length > 0;
+                      })}
+                  />
+                </div>
+              )}
+            </Card>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
