@@ -8,7 +8,7 @@ description: >-
 
 # UI Refactor Audit
 
-Use this workflow when cleaning up existing pages or feature modules so they conform to `design-system-tokens` and `shadcn-primitive-discipline`.
+Use this workflow when cleaning up existing pages or feature modules so they conform to `frontend-ui-standards`.
 
 ## Step-by-Step Workflow
 
