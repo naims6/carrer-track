@@ -82,10 +82,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground lg:flex">
         <div className="flex h-16 items-center justify-between gap-2 border-b border-border px-4">
           <BrandLogo />
-          <Badge variant="soft">Admin</Badge>
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4">

@@ -1,12 +1,5 @@
-import { AdminSectionEmptyState } from "@/features/admin/components/AdminSectionEmptyState";
+import { RoadmapsManagementWorkspace } from "@/features/admin/components/RoadmapsManagementWorkspace";
 
 export default function AdminRoadmapsPage() {
-  return (
-    <AdminSectionEmptyState
-      title="Roadmaps Management"
-      description="Create and edit career roadmap tracks, levels, nodes, and learning resources."
-      liveHref="/roadmap"
-      liveLabel="Preview Roadmaps"
-    />
-  );
+  return <RoadmapsManagementWorkspace />;
 }

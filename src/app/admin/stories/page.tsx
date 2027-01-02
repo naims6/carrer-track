@@ -1,12 +1,5 @@
-import { AdminSectionEmptyState } from "@/features/admin/components/AdminSectionEmptyState";
+import { StoriesManagementWorkspace } from "@/features/admin/components/StoriesManagementWorkspace";
 
 export default function AdminStoriesPage() {
-  return (
-    <AdminSectionEmptyState
-      title="Stories Management"
-      description="Create, edit, publish, and organize engineering stories."
-      liveHref="/stories"
-      liveLabel="Preview Stories"
-    />
-  );
+  return <StoriesManagementWorkspace />;
 }

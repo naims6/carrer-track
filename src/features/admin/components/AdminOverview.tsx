@@ -19,43 +19,54 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  getAdminRoadmaps,
+  getAdminStories,
+  getAdminTopics,
+} from "@/features/admin/lib/content-store";
 import type { PublicUser } from "@/features/auth/data/demo-users";
 import { getAllPublicUsers } from "@/features/auth/lib/user-store";
 import {
   CAREER_TRACKS,
-  TECH_TOPICS,
   getTopicQuestionCount,
-  getTopicsForTrack,
 } from "@/features/interview-prep/data";
-import { TECH_STORIES } from "@/features/stories/data/seed";
 
 export function AdminOverview() {
   const [users] = useState<PublicUser[]>(() => getAllPublicUsers());
+  const [topics] = useState(() => getAdminTopics());
+  const [stories] = useState(() => getAdminStories());
+  const [roadmaps] = useState(() => getAdminRoadmaps());
 
   const stats = useMemo(() => {
     const activeUsers = users.filter((u) => u.status === "active").length;
     const adminCount = users.filter((u) => u.accountRole === "admin").length;
 
-    const totalQuestions = TECH_TOPICS.reduce(
+    const totalQuestions = topics.reduce(
       (sum, topic) => sum + getTopicQuestionCount(topic),
       0
     );
 
-    const publishedStories = TECH_STORIES.filter(
+    const publishedStories = stories.filter(
       (s) => s.status === "published"
     ).length;
+
+    const totalRoadmapNodes = roadmaps.reduce(
+      (sum, track) => sum + track.nodes.length,
+      0
+    );
 
     return {
       totalUsers: users.length,
       activeUsers,
       adminCount,
       totalQuestions,
-      totalTopics: TECH_TOPICS.length,
-      totalStories: TECH_STORIES.length,
+      totalTopics: topics.length,
+      totalStories: stories.length,
       publishedStories,
-      totalTracks: CAREER_TRACKS.length,
+      totalTracks: roadmaps.length,
+      totalRoadmapNodes,
     };
-  }, [users]);
+  }, [users, topics, stories, roadmaps]);
 
   return (
     <div className="space-y-6">
@@ -136,7 +147,7 @@ export function AdminOverview() {
           </CardHeader>
           <CardContent>
             <p className="text-xs text-muted-foreground">
-              Full Stack, DevOps, AI Engineer
+              {stats.totalRoadmapNodes} nodes across {stats.totalTracks} tracks
             </p>
           </CardContent>
         </Card>
@@ -148,13 +159,13 @@ export function AdminOverview() {
           <CardHeader>
             <CardTitle className="text-base">Questions by Career Track</CardTitle>
             <CardDescription>
-              Current seeded interview prep coverage across tracks.
+              Current interview prep coverage across tracks.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {CAREER_TRACKS.map((track) => {
-              const topics = getTopicsForTrack(track.id);
-              const questionCount = topics.reduce(
+              const trackTopics = topics.filter((t) => t.track === track.id);
+              const questionCount = trackTopics.reduce(
                 (sum, t) => sum + getTopicQuestionCount(t),
                 0
               );
@@ -169,7 +180,8 @@ export function AdminOverview() {
                       {track.label}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {topics.length} topic{topics.length === 1 ? "" : "s"}
+                      {trackTopics.length} topic
+                      {trackTopics.length === 1 ? "" : "s"}
                     </p>
                   </div>
                   <Badge variant="secondary">{questionCount} Qs</Badge>
@@ -211,7 +223,7 @@ export function AdminOverview() {
                   Manage tracks, levels, and nodes
                 </p>
               </div>
-              <Badge variant="outline">Planned</Badge>
+              <Badge variant="success">Ready</Badge>
             </div>
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
               <div>
@@ -220,7 +232,7 @@ export function AdminOverview() {
                   CRUD editors for Q&amp;A and Tech Stories
                 </p>
               </div>
-              <Badge variant="outline">Planned</Badge>
+              <Badge variant="success">Ready</Badge>
             </div>
           </CardContent>
           <CardFooter className="mt-auto gap-2">
