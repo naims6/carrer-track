@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import {
   getAdminTopics,
   resetAdminTopics,
@@ -44,7 +44,6 @@ import {
 } from "@/features/admin/lib/content-store";
 import {
   CAREER_TRACKS,
-  type AnswerBlock,
   type CareerTrackId,
   type QuestionItem,
   type TechTopic,
@@ -89,76 +88,11 @@ function flattenTopics(topics: TechTopic[]): FlatQuestionRow[] {
   return rows;
 }
 
-function extractBlockFields(blocks: AnswerBlock[]): {
-  paragraph: string;
-  bullets: string;
-  code: string;
-} {
-  const paragraphs: string[] = [];
-  const bullets: string[] = [];
-  const codes: string[] = [];
-
-  for (const block of blocks) {
-    if (block.type === "paragraph") paragraphs.push(block.text);
-    if (block.type === "bullets") bullets.push(...block.items);
-    if (block.type === "code") codes.push(block.code);
-  }
-
-  return {
-    paragraph: paragraphs.join("\n\n"),
-    bullets: bullets.join("\n"),
-    code: codes.join("\n\n"),
-  };
-}
-
-function buildAnswerBlocks(
-  paragraph: string,
-  bullets: string,
-  code: string
-): AnswerBlock[] {
-  const blocks: AnswerBlock[] = [];
-  const trimmedParagraph = paragraph.trim();
-  if (trimmedParagraph) {
-    blocks.push({ type: "paragraph", text: trimmedParagraph });
-  }
-
-  const bulletItems = bullets
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (bulletItems.length > 0) {
-    blocks.push({ type: "bullets", items: bulletItems });
-  }
-
-  const trimmedCode = code.trim();
-  if (trimmedCode) {
-    blocks.push({ type: "code", code: trimmedCode });
-  }
-
-  return blocks;
-}
-
 export function QuestionsManagementWorkspace() {
   const [topics, setTopics] = useState<TechTopic[]>(() => getAdminTopics());
   const [query, setQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState<string>("all");
   const [topicFilter, setTopicFilter] = useState<string>("all");
-
-  // Form dialog state
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingRow, setEditingRow] = useState<FlatQuestionRow | null>(null);
-  const [targetTopicSlug, setTargetTopicSlug] = useState<string>(
-    () => topics[0]?.slug ?? ""
-  );
-  const [targetSectionSlug, setTargetSectionSlug] = useState<string>(
-    () => topics[0]?.sections?.[0]?.slug ?? ""
-  );
-  const [questionText, setQuestionText] = useState("");
-  const [paragraphText, setParagraphText] = useState("");
-  const [bulletsText, setBulletsText] = useState("");
-  const [codeText, setCodeText] = useState("");
-
-  // Delete confirmation
   const [deletingRow, setDeletingRow] = useState<FlatQuestionRow | null>(null);
 
   const allRows = useMemo(() => flattenTopics(topics), [topics]);
@@ -182,114 +116,9 @@ export function QuestionsManagementWorkspace() {
     });
   }, [allRows, query, trackFilter, topicFilter]);
 
-  const selectedFormTopic = useMemo(
-    () => topics.find((t) => t.slug === targetTopicSlug) ?? topics[0],
-    [topics, targetTopicSlug]
-  );
-
   const updateTopics = (next: TechTopic[]) => {
     setTopics(next);
     saveAdminTopics(next);
-  };
-
-  const handleOpenCreate = () => {
-    const initialTopic =
-      (topicFilter !== "all"
-        ? topics.find((t) => t.slug === topicFilter)
-        : undefined) ?? topics[0];
-    setEditingRow(null);
-    setTargetTopicSlug(initialTopic?.slug ?? "");
-    setTargetSectionSlug(initialTopic?.sections?.[0]?.slug ?? "");
-    setQuestionText("");
-    setParagraphText("");
-    setBulletsText("");
-    setCodeText("");
-    setFormOpen(true);
-  };
-
-  const handleOpenEdit = (row: FlatQuestionRow) => {
-    const extracted = extractBlockFields(row.item.blocks);
-    setEditingRow(row);
-    setTargetTopicSlug(row.topicSlug);
-    setTargetSectionSlug(row.sectionSlug ?? "");
-    setQuestionText(row.item.question);
-    setParagraphText(extracted.paragraph);
-    setBulletsText(extracted.bullets);
-    setCodeText(extracted.code);
-    setFormOpen(true);
-  };
-
-  const handleSubmitQuestion = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmedQuestion = questionText.trim();
-    if (!trimmedQuestion) return;
-
-    const blocks = buildAnswerBlocks(paragraphText, bulletsText, codeText);
-
-    if (editingRow) {
-      const nextTopics = topics.map((topic) => {
-        if (topic.slug !== editingRow.topicSlug) return topic;
-
-        if (topic.sections && editingRow.sectionSlug) {
-          return {
-            ...topic,
-            sections: topic.sections.map((section) =>
-              section.slug === editingRow.sectionSlug
-                ? {
-                    ...section,
-                    questions: section.questions.map((q) =>
-                      q.id === editingRow.item.id
-                        ? { ...q, question: trimmedQuestion, blocks }
-                        : q
-                    ),
-                  }
-                : section
-            ),
-          };
-        }
-
-        return {
-          ...topic,
-          questions: (topic.questions ?? []).map((q) =>
-            q.id === editingRow.item.id
-              ? { ...q, question: trimmedQuestion, blocks }
-              : q
-          ),
-        };
-      });
-
-      updateTopics(nextTopics);
-      setFormOpen(false);
-      return;
-    }
-
-    const newQuestion: QuestionItem = {
-      id: `q-${Date.now()}`,
-      question: trimmedQuestion,
-      blocks,
-    };
-
-    const nextTopics = topics.map((topic) => {
-      if (topic.slug !== targetTopicSlug) return topic;
-      if (topic.sections && topic.sections.length > 0) {
-        const sectionSlug = targetSectionSlug || topic.sections[0].slug;
-        return {
-          ...topic,
-          sections: topic.sections.map((section) =>
-            section.slug === sectionSlug
-              ? { ...section, questions: [newQuestion, ...section.questions] }
-              : section
-          ),
-        };
-      }
-      return {
-        ...topic,
-        questions: [newQuestion, ...(topic.questions ?? [])],
-      };
-    });
-
-    updateTopics(nextTopics);
-    setFormOpen(false);
   };
 
   const handleConfirmDelete = () => {
@@ -343,19 +172,27 @@ export function QuestionsManagementWorkspace() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm">
             <Link href="/interview-questions">
               <ExternalLink className="h-4 w-4" />
               <span>Preview Q&amp;A</span>
             </Link>
           </Button>
-          <Button type="button" variant="outline" onClick={handleReset}>
+          <Button type="button" variant="outline" size="sm" onClick={handleReset}>
             <RotateCcw className="h-4 w-4" />
             <span>Reset Seed</span>
           </Button>
-          <Button type="button" variant="default" onClick={handleOpenCreate}>
-            <Plus className="h-4 w-4" />
-            <span>Add Question</span>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/admin/questions/bulk">
+              <Upload className="h-4 w-4" />
+              <span>Bulk Import</span>
+            </Link>
+          </Button>
+          <Button asChild variant="default" size="sm">
+            <Link href="/admin/questions/new">
+              <Plus className="h-4 w-4" />
+              <span>Add Question</span>
+            </Link>
           </Button>
         </div>
       </div>
@@ -383,7 +220,10 @@ export function QuestionsManagementWorkspace() {
                 setTopicFilter("all");
               }}
             >
-              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by track">
+              <SelectTrigger
+                className="w-full sm:w-44"
+                aria-label="Filter by track"
+              >
                 <SelectValue placeholder="All tracks" />
               </SelectTrigger>
               <SelectContent>
@@ -397,7 +237,10 @@ export function QuestionsManagementWorkspace() {
             </Select>
 
             <Select value={topicFilter} onValueChange={setTopicFilter}>
-              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by topic">
+              <SelectTrigger
+                className="w-full sm:w-44"
+                aria-label="Filter by topic"
+              >
                 <SelectValue placeholder="All topics" />
               </SelectTrigger>
               <SelectContent>
@@ -437,7 +280,9 @@ export function QuestionsManagementWorkspace() {
                 <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                   <th className="px-4 py-3">Question</th>
                   <th className="px-4 py-3">Track</th>
-                  <th className="hidden px-4 py-3 md:table-cell">Topic / Section</th>
+                  <th className="hidden px-4 py-3 md:table-cell">
+                    Topic / Section
+                  </th>
                   <th className="hidden px-4 py-3 sm:table-cell">Blocks</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -448,10 +293,13 @@ export function QuestionsManagementWorkspace() {
                     key={`${row.topicSlug}-${row.sectionSlug ?? "root"}-${row.item.id}`}
                     className="transition-colors hover:bg-muted/30"
                   >
-                    <td className="max-w-md px-4 py-3">
-                      <p className="line-clamp-2 font-medium text-foreground">
+                    <td className="max-w-xl px-4 py-3">
+                      <Link
+                        href={`/admin/questions/${encodeURIComponent(row.topicSlug)}/${encodeURIComponent(row.item.id)}/edit`}
+                        className="line-clamp-2 font-medium text-foreground hover:underline"
+                      >
                         {row.item.question}
-                      </p>
+                      </Link>
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant="soft">{row.track}</Badge>
@@ -468,13 +316,16 @@ export function QuestionsManagementWorkspace() {
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
                         <Button
-                          type="button"
+                          asChild
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Edit ${row.item.question}`}
-                          onClick={() => handleOpenEdit(row)}
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Link
+                            href={`/admin/questions/${encodeURIComponent(row.topicSlug)}/${encodeURIComponent(row.item.id)}/edit`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Link>
                         </Button>
                         <Button
                           type="button"
@@ -494,149 +345,6 @@ export function QuestionsManagementWorkspace() {
           </div>
         )}
       </Card>
-
-      {/* Add / Edit Question Dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editingRow ? "Edit Question" : "Add Question"}
-            </DialogTitle>
-            <DialogDescription>
-              Author the question prompt and structured answer blocks.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSubmitQuestion} className="space-y-4">
-            {!editingRow && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-medium">Topic</span>
-                  <Select
-                    value={targetTopicSlug}
-                    onValueChange={(slug) => {
-                      setTargetTopicSlug(slug);
-                      const nextTopic = topics.find((t) => t.slug === slug);
-                      setTargetSectionSlug(nextTopic?.sections?.[0]?.slug ?? "");
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {topics.map((t) => (
-                        <SelectItem key={t.slug} value={t.slug}>
-                          {t.name} ({t.track})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {selectedFormTopic?.sections &&
-                  selectedFormTopic.sections.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium">Section</span>
-                      <Select
-                        value={targetSectionSlug}
-                        onValueChange={setTargetSectionSlug}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {selectedFormTopic.sections.map((sec) => (
-                            <SelectItem key={sec.slug} value={sec.slug}>
-                              {sec.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="question-prompt"
-                className="block text-xs font-medium"
-              >
-                Question
-              </label>
-              <Input
-                id="question-prompt"
-                value={questionText}
-                onChange={(e) => setQuestionText(e.target.value)}
-                placeholder="e.g. What is the difference between == and === in JavaScript?"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="question-paragraph"
-                className="block text-xs font-medium"
-              >
-                Answer summary (paragraph)
-              </label>
-              <Textarea
-                id="question-paragraph"
-                rows={3}
-                value={paragraphText}
-                onChange={(e) => setParagraphText(e.target.value)}
-                placeholder="Concise explanation..."
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="question-bullets"
-                className="block text-xs font-medium"
-              >
-                Key points (one bullet per line)
-              </label>
-              <Textarea
-                id="question-bullets"
-                rows={3}
-                value={bulletsText}
-                onChange={(e) => setBulletsText(e.target.value)}
-                placeholder="Point 1&#10;Point 2"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="question-code"
-                className="block text-xs font-medium"
-              >
-                Code example (optional)
-              </label>
-              <Textarea
-                id="question-code"
-                rows={3}
-                value={codeText}
-                onChange={(e) => setCodeText(e.target.value)}
-                placeholder="const example = true;"
-                className="font-mono text-xs"
-              />
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFormOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="default">
-                {editingRow ? "Save Changes" : "Add Question"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete Question Dialog */}
       <Dialog

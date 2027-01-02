@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ExternalLink,
@@ -36,48 +36,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import {
   getAdminStories,
   resetAdminStories,
   saveAdminStories,
 } from "@/features/admin/lib/content-store";
 import { STORY_CATEGORIES } from "@/features/stories/data/seed";
-import type {
-  StoryCategory,
-  StoryStatus,
-  TechStory,
-} from "@/features/stories/data/types";
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+import type { TechStory } from "@/features/stories/data/types";
 
 export function StoriesManagementWorkspace() {
   const [stories, setStories] = useState<TechStory[]>(() => getAdminStories());
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-
-  // Form dialog state
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingStory, setEditingStory] = useState<TechStory | null>(null);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [year, setYear] = useState("2024");
-  const [category, setCategory] = useState<StoryCategory>(STORY_CATEGORIES[0]);
-  const [status, setStatus] = useState<StoryStatus>("published");
-  const [origin, setOrigin] = useState("");
-  const [creators, setCreators] = useState("");
-  const [tagline, setTagline] = useState("");
-  const [problemSolved, setProblemSolved] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
-
-  // Delete confirmation
   const [deletingStory, setDeletingStory] = useState<TechStory | null>(null);
 
   const filteredStories = useMemo(() => {
@@ -103,103 +74,8 @@ export function StoriesManagementWorkspace() {
     saveAdminStories(next);
   };
 
-  const handleOpenCreate = () => {
-    setEditingStory(null);
-    setName("");
-    setSlug("");
-    setYear("2024");
-    setCategory(STORY_CATEGORIES[0]);
-    setStatus("published");
-    setOrigin("");
-    setCreators("");
-    setTagline("");
-    setProblemSolved("");
-    setFormError(null);
-    setFormOpen(true);
-  };
-
-  const handleOpenEdit = (story: TechStory) => {
-    setEditingStory(story);
-    setName(story.name);
-    setSlug(story.slug);
-    setYear(String(story.year));
-    setCategory(story.category);
-    setStatus(story.status);
-    setOrigin(story.origin);
-    setCreators(story.creators.join(", "));
-    setTagline(story.tagline);
-    setProblemSolved(story.problemSolved);
-    setFormError(null);
-    setFormOpen(true);
-  };
-
-  const handleSubmitStory = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-
-    const trimmedName = name.trim();
-    const resolvedSlug = slugify(slug || trimmedName);
-    if (!trimmedName || !resolvedSlug) {
-      setFormError("Story name and slug are required.");
-      return;
-    }
-
-    const duplicateSlug = stories.some(
-      (s) => s.slug === resolvedSlug && s.slug !== editingStory?.slug
-    );
-    if (duplicateSlug) {
-      setFormError("A story with this slug already exists.");
-      return;
-    }
-
-    const parsedCreators = creators
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
-
-    const parsedYear = Number(year) || new Date().getFullYear();
-
-    if (editingStory) {
-      const next = stories.map((s) =>
-        s.slug === editingStory.slug
-          ? {
-              ...s,
-              name: trimmedName,
-              slug: resolvedSlug,
-              year: parsedYear,
-              category,
-              status,
-              origin: origin.trim() || "Unknown",
-              creators: parsedCreators.length > 0 ? parsedCreators : ["Community"],
-              tagline: tagline.trim(),
-              problemSolved: problemSolved.trim(),
-            }
-          : s
-      );
-      updateStories(next);
-      setFormOpen(false);
-      return;
-    }
-
-    const newStory: TechStory = {
-      slug: resolvedSlug,
-      name: trimmedName,
-      year: parsedYear,
-      category,
-      status,
-      origin: origin.trim() || "Open Source",
-      creators: parsedCreators.length > 0 ? parsedCreators : ["Community"],
-      tagline: tagline.trim() || "Engineering origin story.",
-      problemSolved: problemSolved.trim() || "Solved a core engineering problem.",
-      readingTimeMinutes: 4,
-    };
-
-    updateStories([newStory, ...stories]);
-    setFormOpen(false);
-  };
-
   const handleToggleStatus = (story: TechStory) => {
-    const nextStatus: StoryStatus =
+    const nextStatus =
       story.status === "published" ? "coming-soon" : "published";
     updateStories(
       stories.map((s) =>
@@ -216,9 +92,9 @@ export function StoriesManagementWorkspace() {
 
   const handleReset = () => {
     setStories(resetAdminStories());
+    setQuery("");
     setCategoryFilter("all");
     setStatusFilter("all");
-    setQuery("");
   };
 
   return (
@@ -226,27 +102,35 @@ export function StoriesManagementWorkspace() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight">
-            Stories Management
+            Tech Stories
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create, edit, publish, and organize engineering origin stories.
+            Manage engineering history stories, chapters, timelines, and
+            publishing status.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm">
             <Link href="/stories">
               <ExternalLink className="h-4 w-4" />
-              <span>Preview Stories</span>
+              <span>View Stories</span>
             </Link>
           </Button>
-          <Button type="button" variant="outline" onClick={handleReset}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+          >
             <RotateCcw className="h-4 w-4" />
             <span>Reset Seed</span>
           </Button>
-          <Button type="button" variant="default" onClick={handleOpenCreate}>
-            <Plus className="h-4 w-4" />
-            <span>Add Story</span>
+          <Button asChild variant="default" size="sm">
+            <Link href="/admin/stories/new">
+              <Plus className="h-4 w-4" />
+              <span>Create Story</span>
+            </Link>
           </Button>
         </div>
       </div>
@@ -339,9 +223,12 @@ export function StoriesManagementWorkspace() {
                       className="transition-colors hover:bg-muted/30"
                     >
                       <td className="max-w-md px-4 py-3">
-                        <p className="font-medium text-foreground">
+                        <Link
+                          href={`/admin/stories/${encodeURIComponent(story.slug)}/edit`}
+                          className="font-medium text-foreground hover:underline"
+                        >
                           {story.name}
-                        </p>
+                        </Link>
                         <p className="line-clamp-1 text-xs text-muted-foreground">
                           /{story.slug} · {story.tagline}
                         </p>
@@ -378,13 +265,16 @@ export function StoriesManagementWorkspace() {
                             </Link>
                           </Button>
                           <Button
-                            type="button"
+                            asChild
                             variant="ghost"
                             size="icon-sm"
                             aria-label={`Edit ${story.name}`}
-                            onClick={() => handleOpenEdit(story)}
                           >
-                            <Pencil className="h-4 w-4" />
+                            <Link
+                              href={`/admin/stories/${encodeURIComponent(story.slug)}/edit`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Link>
                           </Button>
                           <Button
                             type="button"
@@ -406,197 +296,6 @@ export function StoriesManagementWorkspace() {
         )}
       </Card>
 
-      {/* Add / Edit Story Dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editingStory ? "Edit Story" : "Add Story"}
-            </DialogTitle>
-            <DialogDescription>
-              Manage metadata and summary for this engineering story.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSubmitStory} className="space-y-4">
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
-              >
-                {formError}
-              </div>
-            )}
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="story-name"
-                  className="block text-xs font-medium"
-                >
-                  Name
-                </label>
-                <Input
-                  id="story-name"
-                  value={name}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setName(val);
-                    if (!editingStory) setSlug(slugify(val));
-                  }}
-                  placeholder="e.g. Kubernetes"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="story-slug"
-                  className="block text-xs font-medium"
-                >
-                  Slug
-                </label>
-                <Input
-                  id="story-slug"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                  placeholder="kubernetes"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <span className="block text-xs font-medium">Category</span>
-                <Select
-                  value={category}
-                  onValueChange={(val) => setCategory(val as StoryCategory)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STORY_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="block text-xs font-medium">Status</span>
-                <Select
-                  value={status}
-                  onValueChange={(val) => setStatus(val as StoryStatus)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="published">Published</SelectItem>
-                    <SelectItem value="coming-soon">Coming soon</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="story-year"
-                  className="block text-xs font-medium"
-                >
-                  Year
-                </label>
-                <Input
-                  id="story-year"
-                  type="number"
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="story-origin"
-                  className="block text-xs font-medium"
-                >
-                  Origin
-                </label>
-                <Input
-                  id="story-origin"
-                  value={origin}
-                  onChange={(e) => setOrigin(e.target.value)}
-                  placeholder="CERN, Geneva"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="story-creators"
-                  className="block text-xs font-medium"
-                >
-                  Creators (comma-separated)
-                </label>
-                <Input
-                  id="story-creators"
-                  value={creators}
-                  onChange={(e) => setCreators(e.target.value)}
-                  placeholder="Tim Berners-Lee"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="story-tagline"
-                className="block text-xs font-medium"
-              >
-                Tagline
-              </label>
-              <Input
-                id="story-tagline"
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
-                placeholder="One-sentence hook..."
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="story-problem"
-                className="block text-xs font-medium"
-              >
-                Problem solved
-              </label>
-              <Textarea
-                id="story-problem"
-                rows={2}
-                value={problemSolved}
-                onChange={(e) => setProblemSolved(e.target.value)}
-                placeholder="What engineering bottleneck it solved..."
-              />
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFormOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="default">
-                {editingStory ? "Save Changes" : "Add Story"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       {/* Delete Story Dialog */}
       <Dialog
         open={Boolean(deletingStory)}
@@ -609,7 +308,7 @@ export function StoriesManagementWorkspace() {
             <DialogTitle>Delete story?</DialogTitle>
             <DialogDescription>
               This removes <strong>{deletingStory?.name}</strong> from the
-              stories catalog.
+              admin stories store.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
