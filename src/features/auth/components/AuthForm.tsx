@@ -29,7 +29,8 @@ export function AuthForm({ mode }: AuthFormProps) {
 
   const isLogin = mode === "login";
   const reason = searchParams.get("reason");
-  const redirectTo = getSafeRedirect(searchParams.get("redirect"));
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo = getSafeRedirect(rawRedirect);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -38,11 +39,12 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [error, setError] = useState<string | null>(null);
 
   const demoUser = DEMO_USERS[0];
+  const demoAdmin = DEMO_USERS.find((u) => u.accountRole === "admin");
 
-  const handleFillDemo = () => {
-    if (!demoUser) return;
-    setEmail(demoUser.email);
-    setPassword(demoUser.password);
+  const handleFillDemo = (target = demoUser) => {
+    if (!target) return;
+    setEmail(target.email);
+    setPassword(target.password);
     setError(null);
   };
 
@@ -56,7 +58,9 @@ export function AuthForm({ mode }: AuthFormProps) {
         setError(result.error ?? "Login failed.");
         return;
       }
-      router.push(redirectTo);
+      const destination =
+        rawRedirect ? redirectTo : result.user?.accountRole === "admin" ? "/admin" : "/";
+      router.push(destination);
       return;
     }
 
@@ -188,17 +192,33 @@ export function AuthForm({ mode }: AuthFormProps) {
           </form>
 
           {isLogin && demoUser && (
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-              <span className="truncate font-mono text-[11px]">
-                {demoUser.email} / {demoUser.password}
-              </span>
-              <button
-                type="button"
-                onClick={handleFillDemo}
-                className="shrink-0 font-medium text-primary hover:underline cursor-pointer"
-              >
-                Use demo
-              </button>
+            <div className="mt-4 space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[11px]">
+                  {demoUser.email} / {demoUser.password}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleFillDemo(demoUser)}
+                  className="shrink-0 cursor-pointer font-medium text-primary hover:underline"
+                >
+                  Use demo
+                </button>
+              </div>
+              {demoAdmin && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-[11px]">
+                    {demoAdmin.email} / {demoAdmin.password}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleFillDemo(demoAdmin)}
+                    className="shrink-0 cursor-pointer font-medium text-primary hover:underline"
+                  >
+                    Use admin
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, User } from "lucide-react";
+import { LogOut, ShieldCheck, User } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import type { PublicUser } from "@/features/auth/data/demo-users";
@@ -69,6 +69,18 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
           </div>
 
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+
+          {user.accountRole === "admin" && (
+            <DropdownMenu.Item asChild>
+              <Link
+                href="/admin"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-primary outline-none transition-colors data-[highlighted]:bg-muted"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Admin Dashboard</span>
+              </Link>
+            </DropdownMenu.Item>
+          )}
 
           <DropdownMenu.Item asChild>
             <Link

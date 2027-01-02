@@ -9,14 +9,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DEMO_USERS, type DemoUser, type PublicUser } from "@/features/auth/data/demo-users";
-
-const SESSION_STORAGE_KEY = "interview_qna_session";
-const USERS_STORAGE_KEY = "interview_qna_registered_users";
+import type { DemoUser, PublicUser } from "@/features/auth/data/demo-users";
+import {
+  SESSION_STORAGE_KEY,
+  appendRegisteredUser,
+  getAllUsers,
+  toPublicUser,
+} from "@/features/auth/lib/user-store";
 
 export interface AuthResult {
   ok: boolean;
   error?: string;
+  user?: PublicUser;
 }
 
 interface AuthContextValue {
@@ -30,34 +34,20 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function toPublicUser(user: DemoUser): PublicUser {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
-  };
-}
-
-function readRegisteredUsers(): DemoUser[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(USERS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DemoUser[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 function readStoredSession(): PublicUser | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as PublicUser;
+    const stored = JSON.parse(raw) as Partial<PublicUser>;
+    if (!stored.id) return null;
+
+    const fresh = getAllUsers().find((u) => u.id === stored.id);
+    if (!fresh || fresh.status === "suspended") {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return toPublicUser(fresh);
   } catch {
     return null;
   }
@@ -97,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: "Please enter both email and password." };
       }
 
-      const allUsers = [...DEMO_USERS, ...readRegisteredUsers()];
+      const allUsers = getAllUsers();
       const matched = allUsers.find(
         (candidate) =>
           candidate.email.toLowerCase() === normalizedEmail &&
@@ -111,8 +101,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      persistSession(toPublicUser(matched));
-      return { ok: true };
+      if (matched.status === "suspended") {
+        return {
+          ok: false,
+          error: "This account has been suspended. Contact an administrator.",
+        };
+      }
+
+      const publicUser = toPublicUser(matched);
+      persistSession(publicUser);
+      return { ok: true, user: publicUser };
     },
     [persistSession]
   );
@@ -135,8 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      const registered = readRegisteredUsers();
-      const allUsers = [...DEMO_USERS, ...registered];
+      const allUsers = getAllUsers();
       const exists = allUsers.some(
         (candidate) => candidate.email.toLowerCase() === normalizedEmail
       );
@@ -154,17 +151,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: normalizedEmail,
         password,
         role: "Candidate",
+        accountRole: "user",
+        status: "active",
+        createdAt: new Date().toISOString(),
       };
 
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(
-          USERS_STORAGE_KEY,
-          JSON.stringify([...registered, newUser])
-        );
-      }
+      appendRegisteredUser(newUser);
 
-      persistSession(toPublicUser(newUser));
-      return { ok: true };
+      const publicUser = toPublicUser(newUser);
+      persistSession(publicUser);
+      return { ok: true, user: publicUser };
     },
     [persistSession]
   );
