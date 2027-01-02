@@ -15,6 +15,7 @@ export default function DevOpsDockerPage() {
       parents={[{ label: "DevOps", href: "/devops" }]}
       description={dockerTopic.description}
       questions={dockerTopic.questions ?? []}
+      topicSlug={dockerTopic.slug}
     />
   );
 }

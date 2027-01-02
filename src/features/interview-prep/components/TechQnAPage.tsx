@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSyncedTopics } from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useReadProgress } from "@/features/interview-prep/context/ReadProgressContext";
 import {
@@ -54,19 +55,35 @@ interface TechQnAPageProps {
   questions: QuestionItem[];
   parents?: BreadcrumbItem[];
   startNumber?: number;
+  topicSlug?: string;
+  sectionSlug?: string;
 }
 
 export function TechQnAPage({
   title,
   breadcrumbLabel,
   description,
-  questions,
+  questions: initialQuestions,
   parents,
   startNumber = 1,
+  topicSlug,
+  sectionSlug,
 }: TechQnAPageProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const { isRead, toggleRead } = useReadProgress();
+  const syncedTopics = useSyncedTopics();
+
+  const questions = (() => {
+    if (!topicSlug) return initialQuestions;
+    const topic = syncedTopics.find((t) => t.slug === topicSlug);
+    if (!topic) return initialQuestions;
+    if (sectionSlug && topic.sections) {
+      const sec = topic.sections.find((s) => s.slug === sectionSlug);
+      return sec?.questions ?? initialQuestions;
+    }
+    return topic.questions ?? initialQuestions;
+  })();
   const [openIds, setOpenIds] = useState<Set<string>>(
     () => new Set(questions.map((q) => q.id))
   );

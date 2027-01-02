@@ -8,11 +8,11 @@ import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { useSyncedRoadmaps } from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useCustomRoadmaps } from "@/features/roadmap/context/CustomRoadmapsContext";
 import { useRoadmapProgress } from "@/features/roadmap/context/RoadmapProgressContext";
 import {
-  ROADMAP_TRACKS,
   getTrackProgress,
   type CustomRoadmapTrack,
 } from "@/features/roadmap/data";
@@ -25,6 +25,7 @@ export function RoadmapHub() {
   const { isAuthenticated } = useAuth();
   const { isNodeLearned } = useRoadmapProgress();
   const { customRoadmaps, createRoadmap, deleteRoadmap } = useCustomRoadmaps();
+  const syncedRoadmaps = useSyncedRoadmaps();
 
   const [deletingRoadmap, setDeletingRoadmap] =
     useState<CustomRoadmapTrack | null>(null);
@@ -194,7 +195,7 @@ export function RoadmapHub() {
             </h2>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {ROADMAP_TRACKS.map((track) => {
+              {syncedRoadmaps.map((track) => {
                 const accent = TRACK_ACCENT_META[track.accent];
                 const progress = getTrackProgress(track, isNodeLearned);
 

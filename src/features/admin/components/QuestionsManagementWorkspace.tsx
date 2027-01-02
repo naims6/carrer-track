@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  ChevronRight,
   ExternalLink,
+  Layers,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -39,15 +40,16 @@ import {
 } from "@/components/ui/select";
 import {
   getAdminTopics,
-  resetAdminTopics,
   saveAdminTopics,
 } from "@/features/admin/lib/content-store";
 import {
   CAREER_TRACKS,
+  getTopicQuestionCount,
   type CareerTrackId,
   type QuestionItem,
   type TechTopic,
 } from "@/features/interview-prep/data";
+import { cn } from "@/lib/utils";
 
 interface FlatQuestionRow {
   topicSlug: string;
@@ -58,31 +60,29 @@ interface FlatQuestionRow {
   item: QuestionItem;
 }
 
-function flattenTopics(topics: TechTopic[]): FlatQuestionRow[] {
+function flattenTopic(topic: TechTopic): FlatQuestionRow[] {
   const rows: FlatQuestionRow[] = [];
-  for (const topic of topics) {
-    if (topic.sections && topic.sections.length > 0) {
-      for (const section of topic.sections) {
-        for (const item of section.questions) {
-          rows.push({
-            topicSlug: topic.slug,
-            topicName: topic.name,
-            track: topic.track,
-            sectionSlug: section.slug,
-            sectionName: section.name,
-            item,
-          });
-        }
-      }
-    } else if (topic.questions) {
-      for (const item of topic.questions) {
+  if (topic.sections && topic.sections.length > 0) {
+    for (const section of topic.sections) {
+      for (const item of section.questions) {
         rows.push({
           topicSlug: topic.slug,
           topicName: topic.name,
           track: topic.track,
+          sectionSlug: section.slug,
+          sectionName: section.name,
           item,
         });
       }
+    }
+  } else if (topic.questions) {
+    for (const item of topic.questions) {
+      rows.push({
+        topicSlug: topic.slug,
+        topicName: topic.name,
+        track: topic.track,
+        item,
+      });
     }
   }
   return rows;
@@ -90,35 +90,61 @@ function flattenTopics(topics: TechTopic[]): FlatQuestionRow[] {
 
 export function QuestionsManagementWorkspace() {
   const [topics, setTopics] = useState<TechTopic[]>(() => getAdminTopics());
+  const [selectedTrackId, setSelectedTrackId] = useState<CareerTrackId>(
+    CAREER_TRACKS[0].id
+  );
+  const [selectedTopicSlug, setSelectedTopicSlug] = useState<string>(() => {
+    const first = topics.find((t) => t.track === CAREER_TRACKS[0].id);
+    return first?.slug ?? topics[0]?.slug ?? "";
+  });
+  const [sectionFilter, setSectionFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
-  const [trackFilter, setTrackFilter] = useState<string>("all");
-  const [topicFilter, setTopicFilter] = useState<string>("all");
   const [deletingRow, setDeletingRow] = useState<FlatQuestionRow | null>(null);
 
-  const allRows = useMemo(() => flattenTopics(topics), [topics]);
+  const trackTopics = useMemo(
+    () => topics.filter((t) => t.track === selectedTrackId),
+    [topics, selectedTrackId]
+  );
 
-  const availableTopicsForFilter = useMemo(() => {
-    if (trackFilter === "all") return topics;
-    return topics.filter((t) => t.track === trackFilter);
-  }, [topics, trackFilter]);
+  const activeTopic = useMemo(
+    () =>
+      trackTopics.find((t) => t.slug === selectedTopicSlug) ?? trackTopics[0],
+    [trackTopics, selectedTopicSlug]
+  );
+
+  const activeSections = activeTopic?.sections ?? [];
+
+  const topicRows = useMemo(
+    () => (activeTopic ? flattenTopic(activeTopic) : []),
+    [activeTopic]
+  );
 
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allRows.filter((row) => {
-      if (trackFilter !== "all" && row.track !== trackFilter) return false;
-      if (topicFilter !== "all" && row.topicSlug !== topicFilter) return false;
+    return topicRows.filter((row) => {
+      if (sectionFilter !== "all" && row.sectionSlug !== sectionFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         row.item.question.toLowerCase().includes(q) ||
-        row.topicName.toLowerCase().includes(q) ||
         (row.sectionName?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [allRows, query, trackFilter, topicFilter]);
+  }, [topicRows, sectionFilter, query]);
 
-  const updateTopics = (next: TechTopic[]) => {
-    setTopics(next);
-    saveAdminTopics(next);
+  const handleSelectTrack = (trackId: CareerTrackId) => {
+    setSelectedTrackId(trackId);
+    const firstTopic = topics.find((t) => t.track === trackId);
+    setSelectedTopicSlug(firstTopic?.slug ?? "");
+    setSectionFilter("all");
+    setQuery("");
+  };
+
+  const handleSelectTopic = (slug: string) => {
+    setSelectedTopicSlug(slug);
+    setSectionFilter("all");
+    setQuery("");
   };
 
   const handleConfirmDelete = () => {
@@ -148,39 +174,35 @@ export function QuestionsManagementWorkspace() {
       };
     });
 
-    updateTopics(nextTopics);
+    setTopics(nextTopics);
+    saveAdminTopics(nextTopics);
     setDeletingRow(null);
   };
 
-  const handleReset = () => {
-    setTopics(resetAdminTopics());
-    setTrackFilter("all");
-    setTopicFilter("all");
-    setQuery("");
-  };
+  const addQuestionHref = activeTopic
+    ? `/admin/questions/new?track=${encodeURIComponent(selectedTrackId)}&topic=${encodeURIComponent(activeTopic.slug)}`
+    : "/admin/questions/new";
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight">
             Interview Questions
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage Q&amp;A items, answer blocks, and code examples across tracks.
+            Select a career track and topic below to browse, add, or edit Q&amp;A
+            items.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="outline" size="sm">
-            <Link href="/interview-questions">
+            <Link href={`/${selectedTrackId}`}>
               <ExternalLink className="h-4 w-4" />
-              <span>Preview Q&amp;A</span>
+              <span>View Live Track</span>
             </Link>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={handleReset}>
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset Seed</span>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/admin/questions/bulk">
@@ -189,7 +211,7 @@ export function QuestionsManagementWorkspace() {
             </Link>
           </Button>
           <Button asChild variant="default" size="sm">
-            <Link href="/admin/questions/new">
+            <Link href={addQuestionHref}>
               <Plus className="h-4 w-4" />
               <span>Add Question</span>
             </Link>
@@ -197,154 +219,236 @@ export function QuestionsManagementWorkspace() {
         </div>
       </div>
 
-      {/* Filters */}
-      <Card padding="compact">
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search questions, topics, or sections..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-9"
-              aria-label="Search interview questions"
-            />
-          </div>
+      {/* Step 1: Choose Career Track */}
+      <div className="space-y-2">
+        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          1. Select Career Track
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {CAREER_TRACKS.map((track) => {
+            const list = topics.filter((t) => t.track === track.id);
+            const count = list.reduce(
+              (sum, t) => sum + getTopicQuestionCount(t),
+              0
+            );
+            const isSelected = track.id === selectedTrackId;
 
-          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-            <Select
-              value={trackFilter}
-              onValueChange={(val) => {
-                setTrackFilter(val);
-                setTopicFilter("all");
-              }}
-            >
-              <SelectTrigger
-                className="w-full sm:w-44"
-                aria-label="Filter by track"
+            return (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() => handleSelectTrack(track.id)}
+                className={cn(
+                  "flex flex-col items-start gap-1.5 rounded-xl border p-4 text-left transition-colors",
+                  isSelected
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border bg-card hover:border-foreground/30"
+                )}
               >
-                <SelectValue placeholder="All tracks" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All tracks</SelectItem>
-                {CAREER_TRACKS.map((track) => (
-                  <SelectItem key={track.id} value={track.id}>
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-serif text-base font-semibold text-foreground">
                     {track.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  </span>
+                  <Badge variant={isSelected ? "default" : "soft"}>
+                    {count} Qs
+                  </Badge>
+                </div>
+                <p className="line-clamp-2 text-xs text-muted-foreground">
+                  {list.length} topic{list.length === 1 ? "" : "s"} ·{" "}
+                  {track.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-            <Select value={topicFilter} onValueChange={setTopicFilter}>
-              <SelectTrigger
-                className="w-full sm:w-44"
-                aria-label="Filter by topic"
+      {/* Step 2: Choose Topic inside Track */}
+      <div className="space-y-2">
+        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          2. Select Topic in{" "}
+          {CAREER_TRACKS.find((t) => t.id === selectedTrackId)?.label}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {trackTopics.map((topic) => {
+            const qCount = getTopicQuestionCount(topic);
+            const isSelected = activeTopic?.slug === topic.slug;
+
+            return (
+              <button
+                key={topic.slug}
+                type="button"
+                onClick={() => handleSelectTopic(topic.slug)}
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors",
+                  isSelected
+                    ? "border-primary bg-accent text-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                )}
               >
-                <SelectValue placeholder="All topics" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All topics</SelectItem>
-                {availableTopicsForFilter.map((topic) => (
-                  <SelectItem key={topic.slug} value={topic.slug}>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">
                     {topic.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {qCount} question{qCount === 1 ? "" : "s"}
+                    {topic.sections
+                      ? ` · ${topic.sections.length} sections`
+                      : ""}
+                  </p>
+                </div>
+                <ChevronRight
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform",
+                    isSelected ? "text-primary" : "text-muted-foreground"
+                  )}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-      {/* Questions Table */}
-      <Card padding="none">
-        <CardHeader className="border-b border-border py-4">
-          <CardTitle className="text-base">Question Bank</CardTitle>
-          <CardDescription>
-            Showing {filteredRows.length} of {allRows.length} questions
-          </CardDescription>
-        </CardHeader>
+      {/* Step 3: Questions in Selected Topic */}
+      {activeTopic && (
+        <Card padding="none">
+          <CardHeader className="border-b border-border py-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Layers className="h-4 w-4 text-muted-foreground" />
+                  <span>{activeTopic.name} Questions</span>
+                </CardTitle>
+                <CardDescription>
+                  Showing {filteredRows.length} of {topicRows.length} questions
+                  in {activeTopic.name}
+                </CardDescription>
+              </div>
 
-        {filteredRows.length === 0 ? (
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <BookOpen className="h-8 w-8 text-muted-foreground" />
-            <p className="mt-3 text-sm font-medium">No matching questions</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Try adjusting your search or track/topic filters.
-            </p>
-          </CardContent>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">Question</th>
-                  <th className="px-4 py-3">Track</th>
-                  <th className="hidden px-4 py-3 md:table-cell">
-                    Topic / Section
-                  </th>
-                  <th className="hidden px-4 py-3 sm:table-cell">Blocks</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredRows.map((row) => (
-                  <tr
-                    key={`${row.topicSlug}-${row.sectionSlug ?? "root"}-${row.item.id}`}
-                    className="transition-colors hover:bg-muted/30"
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search in topic..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="pl-9"
+                    aria-label="Search questions in topic"
+                  />
+                </div>
+
+                {activeSections.length > 0 && (
+                  <Select
+                    value={sectionFilter}
+                    onValueChange={setSectionFilter}
                   >
-                    <td className="max-w-xl px-4 py-3">
-                      <Link
-                        href={`/admin/questions/${encodeURIComponent(row.topicSlug)}/${encodeURIComponent(row.item.id)}/edit`}
-                        className="line-clamp-2 font-medium text-foreground hover:underline"
-                      >
-                        {row.item.question}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant="soft">{row.track}</Badge>
-                    </td>
-                    <td className="hidden px-4 py-3 text-xs text-muted-foreground md:table-cell">
-                      <span className="font-medium text-foreground">
-                        {row.topicName}
-                      </span>
-                      {row.sectionName ? ` · ${row.sectionName}` : ""}
-                    </td>
-                    <td className="hidden px-4 py-3 text-xs text-muted-foreground sm:table-cell">
-                      {row.item.blocks.length}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Edit ${row.item.question}`}
-                        >
-                          <Link
-                            href={`/admin/questions/${encodeURIComponent(row.topicSlug)}/${encodeURIComponent(row.item.id)}/edit`}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Link>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Delete ${row.item.question}`}
-                          onClick={() => setDeletingRow(row)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </td>
+                    <SelectTrigger
+                      className="w-full sm:w-48"
+                      aria-label="Filter by section"
+                    >
+                      <SelectValue placeholder="All sections" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All sections</SelectItem>
+                      {activeSections.map((sec) => (
+                        <SelectItem key={sec.slug} value={sec.slug}>
+                          {sec.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                <Button asChild size="sm">
+                  <Link href={addQuestionHref}>
+                    <Plus className="h-4 w-4" />
+                    <span>Add to {activeTopic.name}</span>
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+
+          {filteredRows.length === 0 ? (
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <BookOpen className="h-8 w-8 text-muted-foreground" />
+              <p className="mt-3 text-sm font-medium">No matching questions</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Try clearing the search or add a new question to{" "}
+                {activeTopic.name}.
+              </p>
+            </CardContent>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                    <th className="px-4 py-3">Question</th>
+                    {activeSections.length > 0 && (
+                      <th className="hidden px-4 py-3 md:table-cell">
+                        Section
+                      </th>
+                    )}
+                    <th className="hidden px-4 py-3 sm:table-cell">Blocks</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredRows.map((row) => (
+                    <tr
+                      key={`${row.topicSlug}-${row.sectionSlug ?? "root"}-${row.item.id}`}
+                      className="transition-colors hover:bg-muted/30"
+                    >
+                      <td className="max-w-xl px-4 py-3">
+                        <Link
+                          href={`/admin/questions/${encodeURIComponent(row.topicSlug)}/${encodeURIComponent(row.item.id)}/edit`}
+                          className="line-clamp-2 font-medium text-foreground hover:underline"
+                        >
+                          {row.item.question}
+                        </Link>
+                      </td>
+                      {activeSections.length > 0 && (
+                        <td className="hidden px-4 py-3 text-xs text-muted-foreground md:table-cell">
+                          {row.sectionName ?? "—"}
+                        </td>
+                      )}
+                      <td className="hidden px-4 py-3 text-xs text-muted-foreground sm:table-cell">
+                        {row.item.blocks.length}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Edit ${row.item.question}`}
+                          >
+                            <Link
+                              href={`/admin/questions/${encodeURIComponent(row.topicSlug)}/${encodeURIComponent(row.item.id)}/edit`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Delete ${row.item.question}`}
+                            onClick={() => setDeletingRow(row)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Delete Question Dialog */}
       <Dialog

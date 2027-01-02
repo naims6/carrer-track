@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Pencil,
   Plus,
-  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -22,11 +21,9 @@ import {
 } from "@/components/ui/select";
 import {
   getAdminRoadmaps,
-  resetAdminRoadmaps,
   saveAdminRoadmaps,
 } from "@/features/admin/lib/content-store";
 import { CreateRoadmapDialog } from "@/features/roadmap/components/CreateRoadmapDialog";
-import { NodeInspectorPanel } from "@/features/roadmap/components/NodeInspectorPanel";
 import { RoadmapLevelView } from "@/features/roadmap/components/levels-mode/RoadmapLevelView";
 import type { CustomNodeInput } from "@/features/roadmap/context/CustomRoadmapsContext";
 import {
@@ -50,8 +47,7 @@ export function RoadmapsManagementWorkspace() {
   const [activeLevelByTrack, setActiveLevelByTrack] = useState<
     Record<string, number>
   >({});
-  const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
-  const [autoFocusNodeId, setAutoFocusNodeId] = useState<string | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [editMetaOpen, setEditMetaOpen] = useState(false);
   const [confirmDeleteTrack, setConfirmDeleteTrack] = useState(false);
   const [stackSelectionsByTrack, setStackSelectionsByTrack] = useState<
@@ -78,20 +74,6 @@ export function RoadmapsManagementWorkspace() {
     );
   }, [activeTrack, activeLevels, activeLevelByTrack]);
 
-  const inspectedNode = useMemo(
-    () => activeTrack?.nodes.find((n) => n.id === inspectedNodeId) ?? null,
-    [activeTrack, inspectedNodeId]
-  );
-
-  const occupiedLevels = useMemo(() => {
-    if (!activeTrack) return [];
-    const set = new Set<number>();
-    for (const node of activeTrack.nodes) {
-      set.add(getNodeLevel(node));
-    }
-    return Array.from(set);
-  }, [activeTrack]);
-
   const updateTracks = (next: RoadmapTrack[]) => {
     setTracks(next);
     saveAdminRoadmaps(next);
@@ -99,8 +81,7 @@ export function RoadmapsManagementWorkspace() {
 
   const handleTrackChange = (nextId: string) => {
     setSelectedTrackId(nextId);
-    setInspectedNodeId(null);
-    setAutoFocusNodeId(null);
+    setSelectedNodeId(null);
     setConfirmDeleteTrack(false);
   };
 
@@ -110,7 +91,7 @@ export function RoadmapsManagementWorkspace() {
       ...prev,
       [activeTrack.id]: levelNumber,
     }));
-    setInspectedNodeId(null);
+    setSelectedNodeId(null);
   };
 
   const handleSelectStackOption = (choiceGroupId: string, optionId: string) => {
@@ -144,7 +125,7 @@ export function RoadmapsManagementWorkspace() {
     const remaining = tracks.filter((t) => t.id !== activeTrack.id);
     updateTracks(remaining);
     setSelectedTrackId(remaining[0].id);
-    setInspectedNodeId(null);
+    setSelectedNodeId(null);
     setConfirmDeleteTrack(false);
   };
 
@@ -180,8 +161,7 @@ export function RoadmapsManagementWorkspace() {
         t.id === activeTrack.id ? { ...t, nodes: nextNodes } : t
       )
     );
-    setInspectedNodeId(newId);
-    setAutoFocusNodeId(newId);
+    setSelectedNodeId(newId);
   };
 
   const handleUpdateNode = (
@@ -226,8 +206,8 @@ export function RoadmapsManagementWorkspace() {
         t.id === activeTrack.id ? { ...t, nodes: remaining } : t
       )
     );
-    if (inspectedNodeId === node.id) {
-      setInspectedNodeId(null);
+    if (selectedNodeId === node.id) {
+      setSelectedNodeId(null);
     }
   };
 
@@ -307,9 +287,7 @@ export function RoadmapsManagementWorkspace() {
           : t
       )
     );
-    if (inspectedNode && getNodeLevel(inspectedNode) === levelNumber) {
-      setInspectedNodeId(null);
-    }
+    setSelectedNodeId(null);
     handleSelectLevel(1);
   };
 
@@ -349,15 +327,6 @@ export function RoadmapsManagementWorkspace() {
     handleSelectLevel(targetIndex + 1);
   };
 
-  const handleResetAll = () => {
-    const seeded = resetAdminRoadmaps();
-    setTracks(seeded);
-    setSelectedTrackId(seeded[0]?.id ?? "fullstack");
-    setInspectedNodeId(null);
-    setAutoFocusNodeId(null);
-    setConfirmDeleteTrack(false);
-  };
-
   return (
     <div className="space-y-4">
       {/* Top Toolbar */}
@@ -374,16 +343,12 @@ export function RoadmapsManagementWorkspace() {
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Full level, step, topic, and subtopic editing — identical to the
-            custom roadmap builder.
+            Edit levels, steps, topics, and subtopics directly inline — synced
+            live with the user roadmap view.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleResetAll}>
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset Defaults</span>
-          </Button>
           {activeTrack && (
             <Button asChild variant="outline" size="sm">
               <Link href={`/roadmap/${activeTrack.id}`}>
@@ -403,130 +368,102 @@ export function RoadmapsManagementWorkspace() {
 
       {/* Track Switcher & Metadata Controls */}
       <Card padding="compact">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Select
-              value={activeTrack?.id ?? ""}
-              onValueChange={handleTrackChange}
-            >
-              <SelectTrigger className="w-full sm:w-72">
-                <SelectValue placeholder="Select roadmap" />
-              </SelectTrigger>
-              <SelectContent>
-                {tracks.map((track) => (
-                  <SelectItem key={track.id} value={track.id}>
-                    {track.title} ({track.nodes.length} steps)
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Select
+            value={activeTrack?.id ?? ""}
+            onValueChange={handleTrackChange}
+          >
+            <SelectTrigger className="w-full sm:w-72">
+              <SelectValue placeholder="Select roadmap" />
+            </SelectTrigger>
+            <SelectContent>
+              {tracks.map((track) => (
+                <SelectItem key={track.id} value={track.id}>
+                  {track.title} ({track.nodes.length} steps)
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-            {activeTrack && (
-              <>
+          {activeTrack && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditMetaOpen(true)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Rename / Accent</span>
+              </Button>
+
+              {tracks.length > 1 && !confirmDeleteTrack && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  onClick={() => setEditMetaOpen(true)}
+                  onClick={() => setConfirmDeleteTrack(true)}
                 >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Rename / Accent</span>
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  <span className="text-destructive">Delete</span>
                 </Button>
+              )}
 
-                {tracks.length > 1 && !confirmDeleteTrack && (
+              {confirmDeleteTrack && (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleDeleteTrack}
+                  >
+                    Confirm Delete
+                  </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setConfirmDeleteTrack(true)}
+                    onClick={() => setConfirmDeleteTrack(false)}
                   >
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                    <span className="text-destructive">Delete</span>
+                    Cancel
                   </Button>
-                )}
-
-                {confirmDeleteTrack && (
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={handleDeleteTrack}
-                    >
-                      Confirm Delete
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setConfirmDeleteTrack(false)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            Click any step card below to edit its topics, subtopics, icon, or
-            description.
-          </p>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </Card>
 
-      {/* Main Level Workspace + Node Inspector */}
+      {/* Main Inline Level Workspace */}
       {activeTrack && (
-        <div className="flex min-h-[680px] overflow-hidden rounded-xl border border-border bg-background">
-          <div className="min-w-0 flex-1">
-            <RoadmapLevelView
-              track={activeTrack}
-              activeLevel={activeLevel}
-              onSelectLevel={handleSelectLevel}
-              getNodeProgress={(node) => ({
-                completed: 0,
-                total: node.topics.length,
-                isComplete: false,
-              })}
-              isTopicLearned={() => false}
-              onToggleTopic={() => {}}
-              onToggleNode={() => {}}
-              isEditMode
-              selectedNodeId={inspectedNodeId}
-              stackSelections={stackSelectionsByTrack[activeTrack.id]}
-              onSelectStackOption={handleSelectStackOption}
-              onSelectNode={(node) => {
-                setAutoFocusNodeId(null);
-                setInspectedNodeId((prev) =>
-                  prev === node.id ? null : node.id
-                );
-              }}
-              onUpdateNode={handleUpdateNode}
-              onDeleteNode={handleDeleteNode}
-              onAddStepInLevel={handleAddStepInLevel}
-              onAddLevel={handleAddLevel}
-              onUpdateLevel={handleUpdateLevel}
-              onDeleteLevel={handleDeleteLevel}
-              onReorderLevel={handleReorderLevel}
-            />
-          </div>
-
-          {inspectedNode && (
-            <NodeInspectorPanel
-              key={inspectedNode.id}
-              node={inspectedNode}
-              levels={activeLevels}
-              occupiedLevels={occupiedLevels}
-              autoFocusTitle={autoFocusNodeId === inspectedNode.id}
-              onChange={handleUpdateNode}
-              onDelete={handleDeleteNode}
-              onClose={() => {
-                setInspectedNodeId(null);
-                setAutoFocusNodeId(null);
-              }}
-            />
-          )}
+        <div className="min-h-[680px] overflow-hidden rounded-xl border border-border bg-background">
+          <RoadmapLevelView
+            track={activeTrack}
+            activeLevel={activeLevel}
+            onSelectLevel={handleSelectLevel}
+            getNodeProgress={(node) => ({
+              completed: 0,
+              total: node.topics.length,
+              isComplete: false,
+            })}
+            isTopicLearned={() => false}
+            onToggleTopic={() => {}}
+            onToggleNode={() => {}}
+            isEditMode
+            selectedNodeId={selectedNodeId}
+            stackSelections={stackSelectionsByTrack[activeTrack.id]}
+            onSelectStackOption={handleSelectStackOption}
+            onSelectNode={(node) => {
+              setSelectedNodeId((prev) => (prev === node.id ? null : node.id));
+            }}
+            onUpdateNode={handleUpdateNode}
+            onDeleteNode={handleDeleteNode}
+            onAddStepInLevel={handleAddStepInLevel}
+            onAddLevel={handleAddLevel}
+            onUpdateLevel={handleUpdateLevel}
+            onDeleteLevel={handleDeleteLevel}
+            onReorderLevel={handleReorderLevel}
+          />
         </div>
       )}
 

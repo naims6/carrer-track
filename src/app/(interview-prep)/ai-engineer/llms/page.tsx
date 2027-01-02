@@ -15,6 +15,7 @@ export default function AiEngineerLlmsPage() {
       parents={[{ label: "AI Engineer", href: "/ai-engineer" }]}
       description={llmsTopic.description}
       questions={llmsTopic.questions ?? []}
+      topicSlug={llmsTopic.slug}
     />
   );
 }

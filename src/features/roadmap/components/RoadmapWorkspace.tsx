@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSyncedRoadmaps } from "@/features/admin/lib/content-store";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import {
   useCustomRoadmaps,
@@ -32,12 +33,10 @@ import {
 } from "@/features/roadmap/context/CustomRoadmapsContext";
 import { useRoadmapProgress } from "@/features/roadmap/context/RoadmapProgressContext";
 import {
-  ROADMAP_TRACKS,
   getLevelLockState,
   getNodeLevel,
   getNodeLockState,
   getNodesForLevel,
-  getRoadmapTrack,
   getTrackLevels,
   getTrackProgress,
   type RoadmapAccent,
@@ -158,10 +157,11 @@ export function RoadmapWorkspace({
   }, [accentPopoverOpen]);
 
   const customTrack = customTrackId ? getCustomRoadmap(customTrackId) : undefined;
+  const syncedRoadmaps = useSyncedRoadmaps();
   const track: RoadmapTrack | undefined = isCustomMode
     ? customTrack
     : trackId
-      ? getRoadmapTrack(trackId)
+      ? syncedRoadmaps.find((t) => t.id === trackId) ?? syncedRoadmaps[0]
       : undefined;
 
   if (isCustomMode && !isLoaded) {
@@ -224,7 +224,7 @@ export function RoadmapWorkspace({
     isNodeLearned,
     activeStackSelections
   );
-  const allTracks: RoadmapTrack[] = [...customRoadmaps, ...ROADMAP_TRACKS];
+  const allTracks: RoadmapTrack[] = [...customRoadmaps, ...syncedRoadmaps];
 
   const trackLevels = getTrackLevels(track);
   const queryLevel = Number(searchParams.get("level"));
@@ -547,7 +547,7 @@ export function RoadmapWorkspace({
                     <SelectLabel className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Career Tracks
                     </SelectLabel>
-                    {ROADMAP_TRACKS.map((item) => {
+                    {syncedRoadmaps.map((item) => {
                       const itemProgress = getTrackProgress(
                         item,
                         isNodeLearned
@@ -729,7 +729,7 @@ export function RoadmapWorkspace({
                     Or start from a template
                   </p>
                   <div className="flex flex-wrap justify-center gap-1.5">
-                    {ROADMAP_TRACKS.map((tpl) => (
+                    {syncedRoadmaps.map((tpl) => (
                       <button
                         key={tpl.id}
                         type="button"

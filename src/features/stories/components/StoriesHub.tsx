@@ -5,21 +5,23 @@ import { Search, X } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSyncedStories } from "@/features/admin/lib/content-store";
 import { StoriesHeader } from "@/features/stories/components/StoriesHeader";
 import { StoryCard } from "@/features/stories/components/StoryCard";
-import { STORY_CATEGORIES, TECH_STORIES } from "@/features/stories/data/seed";
+import { STORY_CATEGORIES } from "@/features/stories/data/seed";
 import type { StoryCategory } from "@/features/stories/data/types";
 
 type CategoryFilter = "All" | StoryCategory;
 
 export function StoriesHub() {
+  const syncedStories = useSyncedStories();
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("All");
 
   const filteredStories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return TECH_STORIES.filter((story) => {
+    return syncedStories.filter((story) => {
       if (categoryFilter !== "All" && story.category !== categoryFilter) {
         return false;
       }
@@ -31,7 +33,7 @@ export function StoriesHub() {
         String(story.year).includes(query)
       );
     });
-  }, [categoryFilter, searchQuery]);
+  }, [syncedStories, categoryFilter, searchQuery]);
 
   const hasFilters = Boolean(searchQuery.trim()) || categoryFilter !== "All";
 

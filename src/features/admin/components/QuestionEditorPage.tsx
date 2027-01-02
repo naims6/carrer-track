@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Plus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +28,7 @@ import {
 import {
   CAREER_TRACKS,
   type AnswerBlock,
+  type CareerTrackId,
   type QuestionItem,
   type TechTopic,
 } from "@/features/interview-prep/data";
@@ -87,6 +88,7 @@ export function QuestionEditorPage({
   initialQuestionId,
 }: QuestionEditorPageProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [topics, setTopics] = useState<TechTopic[]>(() => getAdminTopics());
 
   const initialLocation = useMemo(
@@ -94,8 +96,18 @@ export function QuestionEditorPage({
     [topics, initialTopicSlug, initialQuestionId]
   );
 
-  const defaultTopic = initialLocation.topic ?? topics[0];
+  const paramTrack = searchParams.get("track") as CareerTrackId | null;
+  const paramTopic = searchParams.get("topic");
 
+  const defaultTopic =
+    initialLocation.topic ??
+    (paramTopic ? topics.find((t) => t.slug === paramTopic) : undefined) ??
+    (paramTrack ? topics.find((t) => t.track === paramTrack) : undefined) ??
+    topics[0];
+
+  const [selectedTrackId, setSelectedTrackId] = useState<CareerTrackId>(
+    defaultTopic?.track ?? CAREER_TRACKS[0].id
+  );
   const [selectedTopicSlug, setSelectedTopicSlug] = useState<string>(
     defaultTopic?.slug ?? ""
   );
@@ -111,12 +123,27 @@ export function QuestionEditorPage({
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
+  const trackTopics = useMemo(
+    () => topics.filter((t) => t.track === selectedTrackId),
+    [topics, selectedTrackId]
+  );
+
   const selectedTopic = useMemo(
-    () => topics.find((t) => t.slug === selectedTopicSlug) ?? topics[0],
-    [topics, selectedTopicSlug]
+    () =>
+      trackTopics.find((t) => t.slug === selectedTopicSlug) ??
+      trackTopics[0] ??
+      topics[0],
+    [trackTopics, topics, selectedTopicSlug]
   );
 
   const availableSections = selectedTopic?.sections ?? [];
+
+  const handleTrackChange = (trackId: CareerTrackId) => {
+    setSelectedTrackId(trackId);
+    const firstTopic = topics.find((t) => t.track === trackId);
+    setSelectedTopicSlug(firstTopic?.slug ?? "");
+    setSelectedSectionSlug(firstTopic?.sections?.[0]?.slug ?? "");
+  };
 
   const handleTopicChange = (slug: string) => {
     setSelectedTopicSlug(slug);
@@ -234,11 +261,6 @@ export function QuestionEditorPage({
     persistQuestion(false);
   };
 
-  const trackLabel =
-    CAREER_TRACKS.find((t) => t.id === selectedTopic?.track)?.label ??
-    selectedTopic?.track ??
-    "";
-
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Header */}
@@ -334,6 +356,29 @@ export function QuestionEditorPage({
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-foreground">
+                  Career Track
+                </label>
+                <Select
+                  value={selectedTrackId}
+                  onValueChange={(val) =>
+                    handleTrackChange(val as CareerTrackId)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select track" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CAREER_TRACKS.map((track) => (
+                      <SelectItem key={track.id} value={track.id}>
+                        {track.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">
                   Topic
                 </label>
                 <Select
@@ -344,18 +389,13 @@ export function QuestionEditorPage({
                     <SelectValue placeholder="Select topic" />
                   </SelectTrigger>
                   <SelectContent>
-                    {topics.map((t) => (
+                    {trackTopics.map((t) => (
                       <SelectItem key={t.slug} value={t.slug}>
-                        {t.name} ({t.track})
+                        {t.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {trackLabel && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Track: {trackLabel}
-                  </p>
-                )}
               </div>
 
               {availableSections.length > 0 && (

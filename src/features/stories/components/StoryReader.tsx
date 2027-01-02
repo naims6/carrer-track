@@ -9,18 +9,23 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
+import { useSyncedStories } from "@/features/admin/lib/content-store";
 import { StoriesHeader } from "@/features/stories/components/StoriesHeader";
-import { TECH_STORIES } from "@/features/stories/data/seed";
 import type { TechStory } from "@/features/stories/data/types";
 
 interface StoryReaderProps {
   story: TechStory;
 }
 
-export function StoryReader({ story }: StoryReaderProps) {
+export function StoryReader({ story: initialStory }: StoryReaderProps) {
+  const syncedStories = useSyncedStories();
+  const story =
+    syncedStories.find((s) => s.slug === initialStory.slug) ?? initialStory;
   const isPublished = story.status === "published";
 
-  const publishedStories = TECH_STORIES.filter((s) => s.status === "published");
+  const publishedStories = syncedStories.filter(
+    (s) => s.status === "published"
+  );
   const currentIndex = publishedStories.findIndex((s) => s.slug === story.slug);
   const prevStory = currentIndex > 0 ? publishedStories[currentIndex - 1] : null;
   const nextStory =

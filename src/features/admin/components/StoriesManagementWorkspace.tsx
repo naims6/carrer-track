@@ -7,7 +7,6 @@ import {
   FileText,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
   Trash2,
 } from "lucide-react";
@@ -17,6 +16,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -38,7 +38,6 @@ import {
 } from "@/components/ui/select";
 import {
   getAdminStories,
-  resetAdminStories,
   saveAdminStories,
 } from "@/features/admin/lib/content-store";
 import { STORY_CATEGORIES } from "@/features/stories/data/seed";
@@ -90,13 +89,6 @@ export function StoriesManagementWorkspace() {
     setDeletingStory(null);
   };
 
-  const handleReset = () => {
-    setStories(resetAdminStories());
-    setQuery("");
-    setCategoryFilter("all");
-    setStatusFilter("all");
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -116,15 +108,6 @@ export function StoriesManagementWorkspace() {
               <ExternalLink className="h-4 w-4" />
               <span>View Stories</span>
             </Link>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleReset}
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset Seed</span>
           </Button>
           <Button asChild variant="default" size="sm">
             <Link href="/admin/stories/new">
@@ -185,16 +168,9 @@ export function StoriesManagementWorkspace() {
         </CardContent>
       </Card>
 
-      {/* Stories Table */}
-      <Card padding="none">
-        <CardHeader className="border-b border-border py-4">
-          <CardTitle className="text-base">Stories Catalog</CardTitle>
-          <CardDescription>
-            Showing {filteredStories.length} of {stories.length} stories
-          </CardDescription>
-        </CardHeader>
-
-        {filteredStories.length === 0 ? (
+      {/* Stories Card Grid */}
+      {filteredStories.length === 0 ? (
+        <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <FileText className="h-8 w-8 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">No matching stories</p>
@@ -202,99 +178,104 @@ export function StoriesManagementWorkspace() {
               Try adjusting your search or category/status filters.
             </p>
           </CardContent>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">Story</th>
-                  <th className="hidden px-4 py-3 md:table-cell">Category</th>
-                  <th className="hidden px-4 py-3 sm:table-cell">Year</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredStories.map((story) => {
-                  const isPublished = story.status === "published";
-                  return (
-                    <tr
-                      key={story.slug}
-                      className="transition-colors hover:bg-muted/30"
-                    >
-                      <td className="max-w-md px-4 py-3">
-                        <Link
-                          href={`/admin/stories/${encodeURIComponent(story.slug)}/edit`}
-                          className="font-medium text-foreground hover:underline"
-                        >
-                          {story.name}
-                        </Link>
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
-                          /{story.slug} · {story.tagline}
-                        </p>
-                      </td>
-                      <td className="hidden px-4 py-3 md:table-cell">
-                        <Badge variant="secondary">{story.category}</Badge>
-                      </td>
-                      <td className="hidden px-4 py-3 font-mono text-xs text-muted-foreground sm:table-cell">
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filteredStories.map((story) => {
+            const isPublished = story.status === "published";
+            return (
+              <Card
+                key={story.slug}
+                padding="compact"
+                className="flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <CardHeader className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="secondary">{story.category}</Badge>
+                      <span className="font-mono text-xs text-muted-foreground">
                         {story.year}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => handleToggleStatus(story)}
-                          title="Click to toggle status"
-                        >
-                          <Badge variant={isPublished ? "success" : "outline"}>
-                            {isPublished ? "Published" : "Coming soon"}
-                          </Badge>
-                        </Button>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            asChild
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Preview ${story.name}`}
-                          >
-                            <Link href={`/stories/${story.slug}`}>
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                          <Button
-                            asChild
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Edit ${story.name}`}
-                          >
-                            <Link
-                              href={`/admin/stories/${encodeURIComponent(story.slug)}/edit`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete ${story.name}`}
-                            onClick={() => setDeletingStory(story)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+                      </span>
+                    </div>
+
+                    <CardTitle className="font-serif text-lg leading-snug">
+                      <Link
+                        href={`/admin/stories/${encodeURIComponent(story.slug)}/edit`}
+                        className="hover:underline"
+                      >
+                        {story.name}
+                      </Link>
+                    </CardTitle>
+
+                    <CardDescription className="line-clamp-2 text-xs leading-relaxed">
+                      {story.tagline}
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="space-y-2 pt-0">
+                    <p className="truncate text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        Origin:
+                      </span>{" "}
+                      {story.origin}
+                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => handleToggleStatus(story)}
+                        title="Click to toggle status"
+                        className="px-0"
+                      >
+                        <Badge variant={isPublished ? "success" : "outline"}>
+                          {isPublished ? "Published" : "Coming soon"}
+                        </Badge>
+                      </Button>
+                      <span className="text-[11px] text-muted-foreground">
+                        {story.chapters?.length ?? 0} chapters
+                      </span>
+                    </div>
+                  </CardContent>
+                </div>
+
+                <CardFooter className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      href={`/admin/stories/${encodeURIComponent(story.slug)}/edit`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </Link>
+                  </Button>
+
+                  <div className="flex items-center gap-1">
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Preview ${story.name}`}
+                    >
+                      <Link href={`/stories/${story.slug}`}>
+                        <ExternalLink className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Delete ${story.name}`}
+                      onClick={() => setDeletingStory(story)}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       {/* Delete Story Dialog */}
       <Dialog

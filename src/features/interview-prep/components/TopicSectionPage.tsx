@@ -37,6 +37,8 @@ async function TopicSectionContent({ topic, params }: TopicSectionPageProps) {
       description={section.description}
       questions={section.questions}
       startNumber={startNumber}
+      topicSlug={topic.slug}
+      sectionSlug={section.slug}
     />
   );
 }
